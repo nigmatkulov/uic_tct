@@ -9,6 +9,9 @@ Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan]
 
 ## Install (once per computer, in a virtual environment)
 
+> **macOS (zsh) users:** zsh does not treat `# ...` as a comment when you paste commands, so the
+> comments in the commands below cause errors. Run `setopt interactivecomments` first (or add it to `~/.zshrc`).
+
 A virtual environment (`.venv/`) is a private Python installation inside this folder, so the
 packages of this project do not mix with the system ones. It is ignored by git.
 
