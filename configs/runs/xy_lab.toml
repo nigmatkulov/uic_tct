@@ -1,0 +1,66 @@
+# Lab run file for the first real tests (T4, T7). Made from xy_example.toml on 2026-12-14.
+# Reference point and Z = stage position where T2 saw the laser pulse on ch4.
+# Values marked EXAMPLE are placeholders: replace them before a real run.
+
+[run]
+type = "xy"                     # pedestal | focus | xy | bias
+sensor_id = "EXAMPLE-SENSOR"
+operator = "EXAMPLE"
+n_waveforms = 50                # per point [Grigory]
+strip_channels = [2, 3, 4]      # scope channels of the strips; channel 1 = laser sync
+unread_strips = "not terminated (floating)"   # [Grigory 2026-12-14]
+room_temp_c = 21.0              # typed by hand until a thermometer exists. EXAMPLE
+
+[laser]                         # typed by hand from the laser controller
+model = "NKT PILAS, EGI-D2-40"
+rate_hz = 1000                  # [Grigory 2026-12-14]
+illumination = "top"            # [Grigory 2026-12-14]
+tune_percent = 0.0              # EXAMPLE
+wavelength_nm = 1054            # Grigory 2026-12-14 ("as far as I remember"): CHECK
+nd_filter = "none"              # EXAMPLE
+
+[scope]
+format = "BYTE"                 # T2 (2026-12-14): with RAW points WORD carries only 8 real bits, so BYTE (half the size)
+points_mode = "RAW"             # T2: RAW = the real ADC samples (0.5 ns at 2 GSa/s); NORMal gave 1000 interpolated points (0.1 ns)
+points = 1000                   # RAW returns all real samples up to this: 200 for the 100 ns window
+
+[scope.expected]
+# The run refuses to start unless the scope answers exactly these values.
+# Fill them from the table printed by notebooks/00_hardware_check.ipynb.
+sample_rate = 2.0e9
+timebase_scale = 1.0e-8
+timebase_position = 3.99e-8     # tct value, read on the lab PC 2026-12-14
+ch1_scale = 1.0                 # laser sync, tct value
+ch2_scale = 0.02                # 20 mV/div for pulses up to 100 mV (plan 4.1)
+ch3_scale = 0.02
+ch4_scale = 0.02
+ch2_offset = -0.06              # centre of screen at -60 mV: baseline 1 div below the top
+ch3_offset = -0.06
+ch4_offset = -0.06
+ch2_bwlimit = 0                 # 25 MHz filter must be OFF
+ch3_bwlimit = 0
+ch4_bwlimit = 0
+ch1_offset = 0.0
+ch1_coupling = "DC"
+ch2_coupling = "DC"
+ch3_coupling = "DC"
+ch4_coupling = "DC"
+ch1_impedance = "FIFT"          # 50 ohm inputs
+ch2_impedance = "FIFT"
+ch3_impedance = "FIFT"
+ch4_impedance = "FIFT"
+ch1_probe = 1.0
+ch2_probe = 1.0
+ch3_probe = 1.0
+ch4_probe = 1.0
+ch1_bwlimit = 0
+trigger_mode = "EDGE"
+trigger_slope = "POS"
+trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
+
+[scan]
+x_mm = [156.0, 158.0, 0.05]     # start, stop, step. EXAMPLE: across the strips (X, believed), +-1 mm around the reference
+y_mm = [112.0, 112.5, 0.25]     # EXAMPLE
+z_mm = 157.07                   # stage Z where T2 saw the ch4 pulse (2026-12-14). Not yet focused (focus scan pending)
+reference_xy_mm = [157.0, 112.25]  # stage XY where T2 saw the ch4 pulse (2026-12-14)
+reference_every_rows = 5
