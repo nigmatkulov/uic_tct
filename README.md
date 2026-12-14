@@ -7,11 +7,50 @@ and a CAEN DT5519EN HV supply. Paths in the notebooks are relative to this folde
 Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan](docs/ANALYSIS_PLAN.md),
 [student guide](docs/STUDENT_GUIDE.md), [test log](docs/test_log.md).
 
-## Install
+## Install (once per computer, in a virtual environment)
+
+A virtual environment (`.venv/`) is a private Python installation inside this folder, so the
+packages of this project do not mix with the system ones. It is ignored by git.
+
+**1. Check Python** (3.11 or newer is needed, for `tomllib`):
 ```
-python -m pip install -e '.[lab,notebook,dev]'
+python3 --version
 ```
-`lab` = the instrument libraries (only needed on the DAQ PC), `notebook` = Jupyter and matplotlib, `dev` = pytest.
+
+**2. Create and activate the environment** (from the project folder):
+```
+cd ~/work/epic/laser          # or wherever the project is
+python3 -m venv .venv
+source .venv/bin/activate     # the prompt now starts with (.venv)
+python -m pip install --upgrade pip
+```
+Activate it again (`source .venv/bin/activate`) in every new terminal; `deactivate` leaves it.
+
+**3. Install the project** (editable: code changes take effect without reinstalling):
+```
+python -m pip install -e '.[lab,notebook,dev]'   # DAQ PC: everything
+python -m pip install -e '.[notebook,dev]'       # laptop, analysis only (no instrument libraries)
+```
+`lab` = instrument libraries (pyvisa, pyvisa-py, pyusb, zaber-motion, pyserial),
+`notebook` = Jupyter, matplotlib, scipy, `dev` = pytest.
+
+**4. Make the environment visible in Jupyter:**
+```
+python -m ipykernel install --user --name laser --display-name "Python (laser)"
+jupyter lab                    # then choose the kernel "Python (laser)" in every notebook
+```
+
+**5. Check the scope connection (DAQ PC only, nothing changes on the scope):**
+```
+pyvisa-info                    # shows which VISA backend pyvisa found
+python -c "import pyvisa; print(pyvisa.ResourceManager().list_resources())"
+```
+pyvisa uses a vendor VISA library (Keysight IO Libraries, NI-VISA) if one is installed, otherwise
+the pure-Python `pyvisa-py` backend ([pyvisa docs](https://pyvisa.readthedocs.io/en/latest/introduction/configuring.html)).
+`pyvisa-py` talks to USB through `pyusb`, which needs the system libusb library and permission to
+open the USB device. The tct udev rule only covers the `/dev/usbtmc0` node, so if the scope is not
+listed, the USB permission is the first thing to check (test T1). If pyvisa cannot reach the
+scope at all, the direct `/dev/usbtmc0` transport of tct can be copied into `scope.py` (not done yet).
 
 ## Run the tests (no hardware needed)
 ```

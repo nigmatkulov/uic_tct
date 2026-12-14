@@ -15,10 +15,17 @@ See `PROMPT.md` for the task and `docs/PLAN.md` for the current plan.
 - Laser, LV and amplifier settings are set by hand and written to run metadata.
 - Expected maximum laser signal: up to 100 mV.
 
+## Environment
+- Python >= 3.11 in a virtual environment `.venv/` (git-ignored); setup steps in README.md.
+- `.venv/bin/python -m pip install -e '.[lab,notebook,dev]'` (DAQ PC) or `'.[notebook,dev]'` (analysis only).
+- Tests: `.venv/bin/python -m pytest -q` (offline, fake instruments, ~30 s).
+- Notebooks default to fake instruments (`USE_FAKE = True` / `MAKE_FAKE_DATA = True`).
+
 ## Hard rules
 - Never invent hardware commands, limits, rates, geometry or calibration values. Cite a tct doc,
   vendor manual, captured evidence, or the user's answer. If missing: ask the user.
 - Claude never connects to, moves or reconfigures real hardware. The user runs hardware steps.
+- HV is set by the operator only: `hv.py` stays read-only (no SET commands).
 - Never modify measurement files. Analysis writes new files in a new directory.
 - Commit locally after each milestone. Never push.
 
