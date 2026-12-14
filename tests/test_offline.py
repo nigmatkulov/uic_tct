@@ -63,6 +63,15 @@ def test_hv_is_read_only_and_sees_problems(cfg):
     assert not any(c.startswith("$CMD:SET") for c in rig.hv.port.sent)   # never writes
 
 
+def test_hv_value_parsing():
+    from laserdaq.hv import parse_value
+    assert parse_value("#CMD:OK,VAL:185.00;") == "185.00"      # real answer on the lab PC
+    assert parse_value("#CMD:OK,VAL:0") == "0"
+    assert parse_value("#CMD:OK") == ""
+    with pytest.raises(RuntimeError):
+        parse_value("#CMD:OK,VAL:1.0;2.0;")                    # several channels: refused
+
+
 def test_stage_limits_and_z_order(cfg):
     lab, run = cfg
     rig = fake.fake_rig(lab, run)

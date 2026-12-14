@@ -166,7 +166,7 @@ class FakeHVPort:
             self.reply = "#CMD:OK,VAL:0\r\n"
         elif cmd.startswith("$CMD:MON"):
             par = cmd.split("PAR:")[1]
-            self.reply = f"#CMD:OK,VAL:{self.values[par]}\r\n"
+            self.reply = f"#CMD:OK,VAL:{self.values[par]};\r\n"   # the real DT5519EN ends values with ";"
         else:  # SET
             par = cmd.split("PAR:")[1]
             if par.startswith("VSET"):

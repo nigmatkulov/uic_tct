@@ -29,7 +29,7 @@ points = 1000
 # Fill them from the table printed by notebooks/00_hardware_check.ipynb.
 sample_rate = 2.0e9
 timebase_scale = 1.0e-8
-timebase_position = 3.99e-8     # tct value
+timebase_position = 3.99e-8     # tct value, read on the lab PC 2026-12-14
 ch1_scale = 1.0                 # laser sync, tct value
 ch2_scale = 0.02                # 20 mV/div for pulses up to 100 mV (plan 4.1)
 ch3_scale = 0.02
@@ -40,6 +40,23 @@ ch4_offset = -0.06
 ch2_bwlimit = 0                 # 25 MHz filter must be OFF
 ch3_bwlimit = 0
 ch4_bwlimit = 0
+ch1_offset = 0.0
+ch1_coupling = "DC"
+ch2_coupling = "DC"
+ch3_coupling = "DC"
+ch4_coupling = "DC"
+ch1_impedance = "FIFT"          # 50 ohm inputs
+ch2_impedance = "FIFT"
+ch3_impedance = "FIFT"
+ch4_impedance = "FIFT"
+ch1_probe = 1.0
+ch2_probe = 1.0
+ch3_probe = 1.0
+ch4_probe = 1.0
+ch1_bwlimit = 0
+trigger_mode = "EDGE"
+trigger_slope = "POS"
+trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
 
 [scan]
 x_mm = [150.0, 160.0, 0.5]      # start, stop, step. EXAMPLE

@@ -3,7 +3,7 @@
 Protocol (CAEN DT55xxE manual rev. 15, as used and commissioned in tct
 src/tctscan/hardware/caen/): USB virtual serial port, 9600 baud 8N1, ASCII lines ending
 in CR LF.
-    query :  $CMD:MON,CH:0,PAR:VMON        answer: #CMD:OK,VAL:<value>
+    query :  $CMD:MON,CH:0,PAR:VMON        answer: #CMD:OK,VAL:<value>;
 
 Rules (Grigory, 2026-12-14): the operator sets and switches the HV by hand; this code
 sends NO set command and never ramps down by itself. It only reads (MON commands).
@@ -22,6 +22,21 @@ STAT_BAD = 0x8 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | 0x1
 def parse_mask(text):
     """STAT/BDALARM masks come as decimal or 0x-hex text."""
     return int(text, 16 if text.lower().startswith("0x") else 10)
+
+
+def parse_value(body):
+    """Value of a '#CMD:OK,VAL:<value>' answer, as text.
+
+    The real DT5519EN ends the value with ';' (seen on the lab PC: 'VAL:185.00;'; tct strips it
+    the same way). A value list ('a;b;...') would mean an answer for several channels: refused,
+    because we always ask for one channel.
+    """
+    if "VAL:" not in body:
+        return ""
+    value = body.split("VAL:", 1)[1].removesuffix(";")
+    if ";" in value:
+        raise RuntimeError(f"HV answer has several values, expected one: {body}")
+    return value
 
 
 class HV:
@@ -49,7 +64,7 @@ class HV:
                 body = line.strip()
                 if body.startswith("#CMD:ERR"):
                     raise RuntimeError(f"HV supply refused {command}: {body}")
-                return body.split("VAL:", 1)[1] if "VAL:" in body else ""
+                return parse_value(body)
         raise RuntimeError(f"no #CMD answer to {command}")
 
     def mon(self, par):
