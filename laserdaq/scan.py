@@ -174,8 +174,8 @@ def take_points(rig, writer, points, progress=True):
                 print(f"\rpoint {i + 1}/{len(points)}  ~{left / 60:.1f} min left",
                       end="", flush=True)
     except BaseException:
-        # stop moving at once. HV is left as it is; if HV caused the problem the operator
-        # runs rig.hv.ramp_down_and_off(). close() restarts the scope (:RUN).
+        # stop moving at once. HV is left as it is: the operator decides what to do with it.
+        # close() restarts the scope (:RUN).
         rig.stages.stop()
         raise
     writer.set_attr("end_time_s", time.time())

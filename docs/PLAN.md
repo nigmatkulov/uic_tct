@@ -190,3 +190,14 @@ point list, lab config and scope settings; HV check also needs the channel ON an
 deceleration checked; `Rig.close()` closes everything; hole inside the signal window gives NaN area.
 Open for Grigory: the one-direction XY approach (overshoot 0.05 mm) differs from tct's accepted
 "no overshoot" policy; HV is not ramped down automatically on an error (operator decides).
+
+## 13. Decisions from Grigory (2026-12-14, evening)
+- HV is set and switched by the operator only. `hv.py` is now read-only (no set, no ramp-down);
+  notebook 04 asks the operator to set each value and waits until VSET = VMON = value. On an error
+  the stages stop and HV is left alone.
+- Laser settings are typed into the run file (not read over USB). Wavelength 1054 nm (to be confirmed), lit from the top.
+- Strips that are not read out are not terminated (floating): recorded in every run file.
+- Same sensor and holder as tct, so the operational limits stay. XY moves happen at the scan Z;
+  in focus scans all X/Y points of one Z are finished before Z changes.
+- Data directory is chosen by the operator (`DATA_DIR` in each notebook).
+- No resolution targets are given on purpose; run length follows from the number of points and triggers.

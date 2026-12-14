@@ -7,13 +7,15 @@ sensor_id = "EXAMPLE-SENSOR"
 operator = "EXAMPLE"
 n_waveforms = 50                # per point [Grigory]
 strip_channels = [2, 3, 4]      # scope channels of the strips; channel 1 = laser sync
+unread_strips = "not terminated (floating)"   # [Grigory 2026-12-14]
 room_temp_c = 21.0              # typed by hand until a thermometer exists. EXAMPLE
 
 [laser]                         # typed by hand from the laser controller
 model = "NKT PILAS, EGI-D2-40"
 rate_hz = 1000                  # [Grigory 2026-12-14]
+illumination = "top"            # [Grigory 2026-12-14]
 tune_percent = 0.0              # EXAMPLE
-wavelength_nm = 0               # EXAMPLE, ask
+wavelength_nm = 1054            # Grigory 2026-12-14 ("as far as I remember"): CHECK
 nd_filter = "none"              # EXAMPLE
 
 [scope]

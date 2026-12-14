@@ -52,15 +52,15 @@ def test_to_volts_uses_each_points_own_scale():
     assert np.allclose(v[:, :, 0, 0], [[1] * 3, [2] * 3, [3] * 3])
 
 
-def test_hv_ramp_down_sends_off_even_with_alarm(cfg):
+def test_hv_is_read_only_and_sees_problems(cfg):
     lab, run = cfg
-    lab["hv"]["settle_s"] = 0
     rig = fake.fake_rig(lab, run)
+    assert rig.hv.check(rig.hv.read()) == []
     rig.hv.port.values.update(IMON=50.0, STAT=0x9)            # ON + over-current alarm
-    assert rig.hv.check(rig.hv.read())                        # the alarm is seen
-    rig.hv.ramp_down_and_off()                                # ... but shutdown completes
-    assert "$CMD:SET,CH:0,PAR:OFF" in rig.hv.port.sent
-    assert rig.hv.port.values["STAT"] == 0
+    assert len(rig.hv.check(rig.hv.read())) == 2
+    rig.hv.port.values.update(IMON=0.3, STAT=0, VMON=0.0)     # switched off by hand
+    assert rig.hv.check(rig.hv.read())
+    assert not any(c.startswith("$CMD:SET") for c in rig.hv.port.sent)   # never writes
 
 
 def test_stage_limits_and_z_order(cfg):
@@ -73,16 +73,6 @@ def test_stage_limits_and_z_order(cfg):
     ax["z"].moves.clear(); ax["x"].moves.clear()
     rig.stages.move_to(156.0, 115.0, 145.0)          # Z goes toward the sensor: Z last
     assert ax["z"].moves == [145.0] and ax["x"].moves == [155.95, 156.0]
-
-
-def test_hv_guard(cfg):
-    lab, run = cfg
-    rig = fake.fake_rig(lab, run)
-    assert rig.hv.check(rig.hv.read()) == []
-    with pytest.raises(PermissionError):
-        rig.hv.set_voltage(100)
-    with pytest.raises(ValueError):
-        rig.hv.set_voltage(600, allow_change=True)
 
 
 def test_no_trigger_fails_cleanly(cfg):

@@ -43,9 +43,8 @@ Analysis (see the analysis plan): `notebooks/analysis/A1_feature_table.ipynb` (a
 ## Safety rules (in the spirit of the laserdaq docstrings)
 * Stages: the code never homes; every target is checked against machine AND operational limits (valid only for the sensor/holder
   installed when they were measured, CHECK for a new one). Machine Z increases toward the sensor. On Ctrl-C or any error the stages are stopped.
-* HV: the code never switches a channel ON. Voltage changes need `allow_change=True` (notebook 04: `ALLOW_HV_CHANGE`, default False), the channel
-  already ON and a value below `max_voltage_v`. Every point checks the current and the alarm bits and aborts the run on a problem.
-  Shutdown (`hv.ramp_down_and_off()`) is a decision of the operator and is only offered as a commented line.
+* HV: READ ONLY. The operator sets and switches the HV by hand; the code never sends a set command and never ramps down.
+  Every point checks current, alarm bits, ON state and VMON = VSET, and stops the run (stages stopped, HV untouched) on a problem.
 * Scope: the settings are made on the front panel; the code only reads them back and refuses to start if they differ from `[scope.expected]`.
 * Pedestal runs: the beam must be BLOCKED while the laser keeps firing (so that the scope still triggers).
 * The CAEN serial port is exclusive: close any other program using it before a run.

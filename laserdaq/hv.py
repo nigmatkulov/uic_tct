@@ -1,16 +1,14 @@
-"""CAEN DT5519EN high-voltage supply: monitor every point, change voltage only if allowed.
+"""CAEN DT5519EN high-voltage supply: READ-ONLY monitor.
 
 Protocol (CAEN DT55xxE manual rev. 15, as used and commissioned in tct
 src/tctscan/hardware/caen/): USB virtual serial port, 9600 baud 8N1, ASCII lines ending
 in CR LF.
     query :  $CMD:MON,CH:0,PAR:VMON        answer: #CMD:OK,VAL:<value>
-    set   :  $CMD:SET,CH:0,PAR:VSET,VAL:150 answer: #CMD:OK  (firmware 1.14 omits VAL)
 
-Safety rules (tct docs/caen_dt55xxe.md):
-* Never switch a channel ON from software (still an open question for this project).
-* Voltage changes need ``allow_change=True``, the channel already ON, and VSET <= max.
-* Every point: abort if IMON is above the software limit or any alarm bit is set.
-* ``ramp_down_and_off()``: VSET 0, wait for VMON near 0, then OFF, then check.
+Rules (Grigory, 2026-12-14): the operator sets and switches the HV by hand; this code
+sends NO set command and never ramps down by itself. It only reads (MON commands).
+* Every point: the run stops if IMON is above the software limit, an alarm bit is set,
+  the channel is OFF, or VMON differs from VSET.
 The CAEN port is exclusive: close the CAEN control-panel notebook before a run.
 """
 
@@ -83,44 +81,26 @@ class HV:
             problems.append(f"HV board alarm: {snapshot['alarm']:#x}")
         return problems
 
-    def set_voltage(self, volts, allow_change=False):
-        """Change VSET of a channel that is already ON and wait until it is stable."""
-        if not allow_change:
-            raise PermissionError("HV change not allowed: pass allow_change=True")
-        if not 0 <= volts <= self.cfg["max_voltage_v"]:
-            raise ValueError(f"{volts} V outside 0..{self.cfg['max_voltage_v']} V")
-        if not parse_mask(self.mon("STAT")) & STAT_ON:
-            raise RuntimeError("HV channel is OFF; switch it on by hand first")
-        self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:{volts:.2f}")
-        if abs(float(self.mon("VSET")) - volts) > 0.01:
-            raise RuntimeError(f"HV supply did not accept VSET {volts}")
-        return self.wait_stable(volts)
+    def wait_until_stable(self, volts):
+        """READ ONLY. Wait until the operator's new voltage is reached and stable.
 
-    def wait_stable(self, volts, abort_on_problems=True):
-        """Wait until ramping stops and |VMON - VSET| < tolerance; check alarms each second."""
+        The operator sets the voltage by hand (Grigory, 2026-12-14: no remote HV setting).
+        This only reads: ramping finished, |VSET| and |VMON| equal ``volts`` within the
+        tolerance, no alarm; then waits ``settle_s`` for the current to settle.
+        """
         deadline = time.time() + self.cfg["ramp_timeout_s"]
         while time.time() < deadline:
             snap = self.read()
-            problems = self.check(snap, expect_on=False)
-            if problems and abort_on_problems:
-                raise RuntimeError("; ".join(problems))
+            if self.check(snap, expect_on=False):
+                raise RuntimeError("; ".join(self.check(snap, expect_on=False)))
             ramping = snap["stat"] & (STAT_RAMP_UP | STAT_RAMP_DOWN)
-            if not ramping and abs(abs(snap["vmon_v"]) - volts) < self.cfg["voltage_tolerance_v"]:
-                time.sleep(self.cfg["settle_s"])  # let the current settle
+            tol = self.cfg["voltage_tolerance_v"]
+            if not ramping and abs(snap["vset_v"] - volts) < tol and \
+                    abs(abs(snap["vmon_v"]) - volts) < tol:
+                time.sleep(self.cfg["settle_s"])
                 return self.read()
             time.sleep(1.0)
-        raise RuntimeError(f"HV did not reach {volts} V within {self.cfg['ramp_timeout_s']} s")
-
-    def ramp_down_and_off(self):
-        """Ordered shutdown: VSET 0, wait, OFF, confirm. Used on any abort."""
-        try:
-            self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:0.00")
-            self.wait_stable(0.0, abort_on_problems=False)  # an alarm must not stop the shutdown
-        finally:
-            self._ask(f"$CMD:SET,CH:{self.ch},PAR:OFF")
-        time.sleep(2.0)  # the status right after OFF can still be changing
-        if parse_mask(self.mon("STAT")) & STAT_ON:
-            raise RuntimeError("HV channel still reports ON after OFF")
+        raise RuntimeError(f"HV is not at {volts} V after {self.cfg['ramp_timeout_s']} s")
 
     def close(self):
         self.port.close()
