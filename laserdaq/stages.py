@@ -66,8 +66,10 @@ class Stages:
                 raise RuntimeError(f"{axis} stage is not homed; home it by hand in Zaber Launcher")
             speed = a.settings.get("maxspeed", self._unit("speed"))
             accel = a.settings.get("motion.accelonly", self._unit("accel"))
+            decel = a.settings.get("motion.decelonly", self._unit("accel"))
             for name, got, want in (("maxspeed", speed, self.cfg["maxspeed_mm_s"][axis]),
-                                    ("acceleration", accel, self.cfg["accel_mm_s2"][axis])):
+                                    ("acceleration", accel, self.cfg["accel_mm_s2"][axis]),
+                                    ("deceleration", decel, self.cfg["accel_mm_s2"][axis])):
                 if abs(got - want) > 0.01 * want:
                     raise RuntimeError(f"{axis} {name} is {got}, lab.toml says {want}")
         self.check_target(self.position())

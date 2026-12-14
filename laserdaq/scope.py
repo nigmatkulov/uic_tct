@@ -23,6 +23,7 @@ Special codes (:WAVeform:DATA, p.666-667): 0 = hole (no data), 1 = clipped low, 
 clipped high.  ``:DIGitize`` leaves the scope stopped, so ``close()`` sends ``:RUN`` (p.170).
 """
 
+import math
 import time
 
 import numpy as np
@@ -65,20 +66,32 @@ def settings_queries(channels):
     return q
 
 
+# Settings that every run needs, whatever the run file says. A wrong value here would
+# silently change the data: averaging (p.192), equivalent-time or segmented mode (p.183),
+# automatic triggers without laser (p.516), wrong trigger source.
+REQUIRED_SETTINGS = {"acquire_type": "NORM", "acquire_mode": "RTIM", "trigger_sweep": "NORM",
+                     "trigger_source": "CHAN1"}
+
+
+def _same(got, want):
+    try:
+        return math.isclose(float(got), float(want), rel_tol=1e-6, abs_tol=1e-15)
+    except (TypeError, ValueError):
+        a, b = str(got).strip().upper(), str(want).strip().upper()
+        return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
 def compare_settings(observed, expected):
     """Return a list of human-readable differences (empty list = all good).
 
-    Numbers are compared with a relative tolerance of 1e-6, text exactly.
-    Only keys present in ``expected`` are checked.
+    Numbers must agree to 1 part in a million (relative). Text is compared without case,
+    and the scope's short form counts as equal ("FIFT" == "FIFTy", "NORM" == "NORMal").
+    REQUIRED_SETTINGS are always checked in addition to ``expected``.
     """
     problems = []
-    for key, want in expected.items():
+    for key, want in {**REQUIRED_SETTINGS, **expected}.items():
         got = observed.get(key)
-        try:
-            same = abs(float(got) - float(want)) <= 1e-6 * max(1.0, abs(float(want)))
-        except (TypeError, ValueError):
-            same = str(got).strip().upper() == str(want).strip().upper()
-        if not same:
+        if not _same(got, want):
             problems.append(f"{key}: scope says {got!r}, run config expects {want!r}")
     return problems
 
@@ -119,9 +132,16 @@ class Scope:
                     ":WAVeform:BYTeorder LSBFirst", f":WAVeform:POINts:MODE {points_mode}",
                     f":WAVeform:POINts {points}"):
             self.inst.write(cmd)
-        got = self.inst.query(":WAVeform:FORMat?").strip().upper()
-        if not fmt.startswith(got[:4]):
-            raise RuntimeError(f"scope reports waveform format {got}, wanted {fmt}")
+        readback = {"format": ":WAVeform:FORMat?", "unsigned": ":WAVeform:UNSigned?",
+                    "byteorder": ":WAVeform:BYTeorder?", "points_mode": ":WAVeform:POINts:MODE?",
+                    "points": ":WAVeform:POINts?"}
+        self.transfer = {k: self.inst.query(q).strip() for k, q in readback.items()}
+        want = {"format": fmt, "unsigned": "1", "byteorder": "LSBFirst",
+                "points_mode": points_mode}
+        bad = [k for k, v in want.items() if not _same(self.transfer[k], v)]
+        if bad:
+            raise RuntimeError(f"scope did not accept transfer settings {bad}: {self.transfer}")
+        return self.transfer
 
     # -- data -----------------------------------------------------------------
     def acquire(self, n):
@@ -139,19 +159,32 @@ class Scope:
                 # All commands of this scope are sequential (p.859): *OPC? answers only
                 # after :DIGitize has finished, so this waits for exactly one trigger.
                 self.inst.query(f":DIGitize {sources};*OPC?")
-            except Exception:
+            except BaseException as error:   # also Ctrl-C
                 self.inst.clear()  # device clear halts a :DIGitize in progress (p.146)
-                raise RuntimeError("no trigger within the timeout: is the laser sync on Ch1?")
+                if isinstance(error, KeyboardInterrupt):
+                    raise
+                raise RuntimeError("no trigger within the timeout: is the laser sync "
+                                   "on Ch1?") from error
             times[i] = time.time()
             one = []
             for c in self.channels:
                 self.inst.write(f":WAVeform:SOURce CHANnel{c}")
                 one.append(self.inst.query_binary_values(":WAVeform:DATA?", datatype=datatype,
                                                          container=np.array))
-            if preambles is None:  # scale is fixed during a point: read it once
+            if preambles is None:  # scale of each channel, read after the first trigger
                 preambles = np.array([self._preamble(c) for c in self.channels])
+                self._check_preamble(preambles)
             codes.append(np.array(one, dtype=self.dtype))
+        # read the scale again: if someone turned a knob during the point, stop
+        if not np.array_equal(preambles, np.array([self._preamble(c) for c in self.channels])):
+            raise RuntimeError("scope scale changed during the point (front panel touched?)")
         return np.array(codes), preambles, times
+
+    def _check_preamble(self, p):
+        """Preamble format must match BYTE/WORD, type NORMAL (0), count 1 (p.673)."""
+        fmt = 0 if self.dtype == np.uint8 else 1
+        if np.any(p[:, 0] != fmt) or np.any(p[:, 1] != 0) or np.any(p[:, 3] != 1):
+            raise RuntimeError(f"unexpected preamble (format/type/count): {p[:, :4].tolist()}")
 
     def _preamble(self, channel):
         self.inst.write(f":WAVeform:SOURce CHANnel{channel}")
@@ -193,6 +226,10 @@ def code_flags(codes, previous=None, near_rail=2):
 def to_volts(codes, preambles):
     """Convert codes [..., n_channels, n_samples] to volts (holes become NaN)."""
     p = np.asarray(preambles, dtype=float)
+    # preambles have no waveform axis: [ch,10] or [points,ch,10]. Insert it so that
+    # point i always uses its own scale, e.g. codes [P,n_wf,ch,S] with preamble [P,ch,10].
+    while p.ndim < codes.ndim:
+        p = np.expand_dims(p, -3)
     y_inc, y_org, y_ref = p[..., 7, None], p[..., 8, None], p[..., 9, None]
     v = (codes.astype(float) - y_ref) * y_inc + y_org
     return np.where(codes == 0, np.nan, v)

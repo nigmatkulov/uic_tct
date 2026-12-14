@@ -6,8 +6,11 @@ import pytest
 from laserdaq import config, fake, features, scan, scope
 from laserdaq.storage import RunWriter, read_run
 
-LAB = "configs/lab.toml"
-RUN = "configs/runs/xy_example.toml"
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LAB = ROOT / "configs/lab.toml"
+RUN = ROOT / "configs/runs/xy_example.toml"
 
 
 @pytest.fixture
@@ -35,8 +38,29 @@ def test_stale_flag():
 
 
 def test_compare_settings():
-    assert scope.compare_settings({"a": "2.0E+09", "b": "NORM"}, {"a": 2e9, "b": "norm"}) == []
-    assert scope.compare_settings({"a": "1"}, {"a": 2}) != []
+    ok = {**scope.REQUIRED_SETTINGS, "a": "2.0E+09", "b": "NORM", "imp": "FIFT", "t": "1E-08"}
+    assert scope.compare_settings(ok, {"a": 2e9, "b": "normal", "imp": "FIFTy", "t": 1e-8}) == []
+    assert scope.compare_settings(ok, {"t": 5e-9}) != []        # timebase is tiny: still checked
+    assert scope.compare_settings({}, {}) != []                 # required settings missing
+
+
+def test_to_volts_uses_each_points_own_scale():
+    codes = np.full((3, 3, 1, 2), 129, dtype=np.uint8)        # 3 points x 3 waveforms
+    pre = np.zeros((3, 1, 10)); pre[..., 9] = 128
+    pre[:, 0, 7] = [1.0, 2.0, 3.0]                            # point i has scale i+1
+    v = scope.to_volts(codes, pre)
+    assert np.allclose(v[:, :, 0, 0], [[1] * 3, [2] * 3, [3] * 3])
+
+
+def test_hv_ramp_down_sends_off_even_with_alarm(cfg):
+    lab, run = cfg
+    lab["hv"]["settle_s"] = 0
+    rig = fake.fake_rig(lab, run)
+    rig.hv.port.values.update(IMON=50.0, STAT=0x9)            # ON + over-current alarm
+    assert rig.hv.check(rig.hv.read())                        # the alarm is seen
+    rig.hv.ramp_down_and_off()                                # ... but shutdown completes
+    assert "$CMD:SET,CH:0,PAR:OFF" in rig.hv.port.sent
+    assert rig.hv.port.values["STAT"] == 0
 
 
 def test_stage_limits_and_z_order(cfg):

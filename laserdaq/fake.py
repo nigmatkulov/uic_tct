@@ -21,7 +21,8 @@ class FakeScopeInstrument:
     """Behaves like the small part of a pyvisa instrument that scope.Scope uses."""
 
     def __init__(self, settings, where=lambda: (155.0, 115.0), seed=1, laser_on=True):
-        self.settings = dict(settings)
+        from .scope import REQUIRED_SETTINGS
+        self.settings = {**REQUIRED_SETTINGS, **settings}
         self.where = where              # function returning the current (x, y) of the spot
         self.rng = np.random.default_rng(seed)
         self.laser_on = laser_on
@@ -42,16 +43,21 @@ class FakeScopeInstrument:
                 raise TimeoutError("VI_ERROR_TMO")  # no sync -> no trigger
             self._digitize()
             return "1"
-        if cmd == ":WAVeform:FORMat?":
-            return self.fmt
+        transfer = {":WAVeform:FORMat?": self.fmt, ":WAVeform:UNSigned?": "1",
+                    ":WAVeform:BYTeorder?": "LSBF", ":WAVeform:POINts:MODE?": "NORM",
+                    ":WAVeform:POINts?": str(self.n)}
+        if cmd in transfer:
+            return transfer[cmd]
         if cmd == ":WAVeform:PREamble?":
             return ",".join(str(v) for v in self._preamble(self.source))
         for key, q in _QUERY_KEYS.items():
-            if cmd == q:
-                return str(self.settings.get(key, "0"))
+            if cmd == q and key in self.settings:
+                return str(self.settings[key])
         name = {"*IDN?": "idn", "*OPT?": "options"}.get(cmd)
         if name:
             return self.settings.get(name, "")
+        if cmd in _QUERY_KEYS.values():
+            return ""
         return str(self.settings.get(_channel_key(cmd), "0"))
 
     def query_binary_values(self, cmd, datatype="B", container=np.array):
@@ -117,7 +123,8 @@ class FakeAxis:
 
     def __init__(self, position, maxspeed, accel):
         self.pos = position
-        self.settings = self._Settings({"maxspeed": maxspeed, "motion.accelonly": accel})
+        self.settings = self._Settings({"maxspeed": maxspeed, "motion.accelonly": accel,
+                                        "motion.decelonly": accel})
         self.moves = []
 
     def is_homed(self):
@@ -139,10 +146,11 @@ class FakeHVPort:
 
     def __init__(self, vset=150.0, imon=0.3, board="DT5519E"):
         self.values = {"VSET": vset, "VMON": vset, "IMON": imon, "STAT": 1}
-        self.board, self.reply = board, b""
+        self.board, self.reply, self.sent = board, b"", []
 
     def write(self, data):
         cmd = data.decode().strip()
+        self.sent.append(cmd)
         if "PAR:BDNAME" in cmd:
             self.reply = f"#CMD:OK,VAL:{self.board}\r\n"
         elif "PAR:BDALARM" in cmd:

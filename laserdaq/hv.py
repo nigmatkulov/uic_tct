@@ -63,9 +63,18 @@ class HV:
                 "imon_ua": float(self.mon("IMON")), "stat": parse_mask(self.mon("STAT")),
                 "alarm": parse_mask(self._ask("$CMD:MON,PAR:BDALARM"))}
 
-    def check(self, snapshot):
-        """Return a list of problems (empty = fine) for one snapshot."""
+    def check(self, snapshot, expect_on=True):
+        """Return a list of problems (empty = fine) for one snapshot.
+
+        With ``expect_on`` the channel must be ON and VMON must equal VSET (no trip,
+        nobody switched it off by hand, no drift).
+        """
         problems = []
+        if expect_on and not snapshot["stat"] & STAT_ON:
+            problems.append("HV channel is OFF")
+        if expect_on and abs(abs(snapshot["vmon_v"]) - snapshot["vset_v"]) > \
+                self.cfg["voltage_tolerance_v"]:
+            problems.append(f"VMON {snapshot['vmon_v']} V differs from VSET {snapshot['vset_v']} V")
         if snapshot["imon_ua"] > self.cfg["imon_abort_ua"]:
             problems.append(f"IMON {snapshot['imon_ua']} uA > limit {self.cfg['imon_abort_ua']}")
         if snapshot["stat"] & STAT_BAD:
@@ -82,16 +91,19 @@ class HV:
             raise ValueError(f"{volts} V outside 0..{self.cfg['max_voltage_v']} V")
         if not parse_mask(self.mon("STAT")) & STAT_ON:
             raise RuntimeError("HV channel is OFF; switch it on by hand first")
-        self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:{volts}")
+        self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:{volts:.2f}")
+        if abs(float(self.mon("VSET")) - volts) > 0.01:
+            raise RuntimeError(f"HV supply did not accept VSET {volts}")
         return self.wait_stable(volts)
 
-    def wait_stable(self, volts):
+    def wait_stable(self, volts, abort_on_problems=True):
         """Wait until ramping stops and |VMON - VSET| < tolerance; check alarms each second."""
         deadline = time.time() + self.cfg["ramp_timeout_s"]
         while time.time() < deadline:
             snap = self.read()
-            if self.check(snap):
-                raise RuntimeError("; ".join(self.check(snap)))
+            problems = self.check(snap, expect_on=False)
+            if problems and abort_on_problems:
+                raise RuntimeError("; ".join(problems))
             ramping = snap["stat"] & (STAT_RAMP_UP | STAT_RAMP_DOWN)
             if not ramping and abs(abs(snap["vmon_v"]) - volts) < self.cfg["voltage_tolerance_v"]:
                 time.sleep(self.cfg["settle_s"])  # let the current settle
@@ -101,9 +113,11 @@ class HV:
 
     def ramp_down_and_off(self):
         """Ordered shutdown: VSET 0, wait, OFF, confirm. Used on any abort."""
-        self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:0")
-        self.wait_stable(0.0)
-        self._ask(f"$CMD:SET,CH:{self.ch},PAR:OFF")
+        try:
+            self._ask(f"$CMD:SET,CH:{self.ch},PAR:VSET,VAL:0.00")
+            self.wait_stable(0.0, abort_on_problems=False)  # an alarm must not stop the shutdown
+        finally:
+            self._ask(f"$CMD:SET,CH:{self.ch},PAR:OFF")
         time.sleep(2.0)  # the status right after OFF can still be changing
         if parse_mask(self.mon("STAT")) & STAT_ON:
             raise RuntimeError("HV channel still reports ON after OFF")

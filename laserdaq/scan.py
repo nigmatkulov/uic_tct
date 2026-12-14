@@ -82,9 +82,13 @@ class Rig:
         self.scope, self.stages, self.hv = scope, stages, hv
 
     def close(self):
+        """Close everything; one failure does not stop the others from closing."""
         for thing in (self.scope, self.stages, self.hv):
             if thing is not None:
-                thing.close()
+                try:
+                    thing.close()
+                except Exception as error:
+                    print(f"could not close {type(thing).__name__}: {error}")
 
 
 def start_run(rig, run_path, lab_file, run_file, resume=False):
@@ -101,19 +105,28 @@ def start_run(rig, run_path, lab_file, run_file, resume=False):
     if problems:
         raise RuntimeError("scope settings differ from the run config:\n  " +
                            "\n  ".join(problems))
-    rig.scope.setup_transfer(fmt=sc["format"], points_mode=sc["points_mode"],
-                             points=sc["points"])
+    transfer = rig.scope.setup_transfer(fmt=sc["format"], points_mode=sc["points_mode"],
+                                        points=sc["points"])
     n_wf = config.require(run_cfg, "run", "n_waveforms")
     if resume:
         writer = RunWriter(run_path, 0, 0, 0, resume=True)
-        if writer.f.attrs["run_config_sha256"] != run_hash:
-            raise RuntimeError("run config changed since the run started: will not resume")
+        for key, value in (("run_config_sha256", run_hash), ("lab_config_sha256", lab_hash),
+                           ("scope_settings", str(observed))):
+            if writer.f.attrs[key] != value:
+                writer.close()
+                raise RuntimeError(f"{key} changed since the run started: will not resume")
         return writer, run_cfg
-    # one test acquisition tells us the number of samples
-    codes, _, _ = rig.scope.acquire(1)
+    # one test acquisition tells us the number of samples and the real sample spacing
+    codes, preamble, _ = rig.scope.acquire(1)
+    srate = float(observed.get("sample_rate") or "nan")
+    # > 1 means the stored points are closer than the real ADC samples (interpolated record)
+    points_per_adc_sample = 1.0 / (preamble[0][4] * srate) if srate > 0 else float("nan")
     attrs = {"run_config": run_text, "run_config_sha256": run_hash,
              "lab_config": lab_text, "lab_config_sha256": lab_hash,
-             "scope_settings": str(observed), "start_time_s": time.time(),
+             "scope_settings": str(observed), "scope_transfer": str(transfer),
+             "points_per_adc_sample": points_per_adc_sample, "start_time_s": time.time(),
+             "approach": f"x and y from below, overshoot "
+                         f"{rig.stages.cfg['approach_overshoot_mm']} mm",
              "channels": list(rig.scope.channels), **software_info()}
     for key, value in run_cfg.get("run", {}).items():
         attrs["run_" + key] = value
@@ -131,6 +144,11 @@ def take_points(rig, writer, points, progress=True):
     """
     n_wf = int(writer.f.attrs["n_wf"])   # waveforms per point, fixed when the file was made
     first = writer.n_committed
+    if first:  # resuming: the stored points must be the start of this point list
+        stored = writer.f["points"]
+        old = np.column_stack([stored[k][:first] for k in ("kind", "x_mm", "y_mm", "z_mm")])
+        if len(points) < first or not np.allclose(old, np.array(points[:first], float)):
+            raise RuntimeError("point list differs from the points already in the file")
     previous = None
     t0 = time.time()
     try:
@@ -156,6 +174,8 @@ def take_points(rig, writer, points, progress=True):
                 print(f"\rpoint {i + 1}/{len(points)}  ~{left / 60:.1f} min left",
                       end="", flush=True)
     except BaseException:
+        # stop moving at once. HV is left as it is; if HV caused the problem the operator
+        # runs rig.hv.ramp_down_and_off(). close() restarts the scope (:RUN).
         rig.stages.stop()
         raise
     writer.set_attr("end_time_s", time.time())

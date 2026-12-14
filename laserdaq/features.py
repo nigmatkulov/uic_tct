@@ -19,7 +19,8 @@ Definitions (windows are given in ns, never as a fraction of the record):
                with straight-line interpolation between the two samples around the crossing
     slope      dV/dt at the CFD crossing (mV/ns); expected jitter = noise / slope
     rise       10% -> 90% rise time, both crossings found backward from the peak
-    area       integral of the pulse over ``signal_ns`` (mV ns); charge_fC = area / 50 Ohm
+    area       integral of the pulse over ``signal_ns`` (mV ns); charge = area / 50 Ohm
+               (1 mV ns / 50 Ohm = 20 fC). No amplifier: strips go straight to 50 Ohm inputs.
 """
 
 import numpy as np
@@ -79,10 +80,12 @@ def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_ha
     # parabola y = a k^2 + b k + c through k = -fit_half..fit_half (least squares)
     k = np.arange(-fit_half, fit_half + 1)
     cols = np.clip(ipk[:, None] + k[None, :], 0, w.shape[1] - 1)
+    edge = (ipk < fit_half) | (ipk > w.shape[1] - 1 - fit_half)  # no fit at the record edge
     a, b, c = np.linalg.lstsq(np.vander(k, 3), w[rows[:, None], cols].T, rcond=None)[0]
     with np.errstate(invalid="ignore", divide="ignore"):
         top = -b / (2 * a)
-        amp_fit = np.where((a < 0) & (np.abs(top) <= fit_half), c - b * b / (4 * a), amp)
+        good = (a < 0) & (np.abs(top) <= fit_half) & ~edge
+        amp_fit = np.where(good, c - b * b / (4 * a), amp)
 
     i_cfd, step = _crossing_before_peak(w, ipk, cfd * amp, s0)
     i10, _ = _crossing_before_peak(w, ipk, 0.1 * amp, s0)
@@ -91,6 +94,6 @@ def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_ha
            "amp_fit_mv": amp_fit, "t_peak_ns": t_ns[ipk],
            "t_cfd_ns": t_ns[0] + i_cfd * dt, "slope_mv_ns": step / dt,
            "rise_ns": (i90 - i10) * dt,
-           "area_mv_ns": np.nansum(w[:, s0:s1], axis=1) * dt}
+           "area_mv_ns": np.sum(w[:, s0:s1], axis=1) * dt}  # NaN if a hole is inside
     out["charge_fc"] = out["area_mv_ns"] / 50.0 * 1e3  # 1 mV*ns / 1 Ohm = 1 pC = 1000 fC
     return {key: val.reshape(shape) for key, val in out.items()}

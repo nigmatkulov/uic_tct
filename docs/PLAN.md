@@ -179,3 +179,14 @@ Three Opus reviewers (data taking + safety, storage + code, physics) read v1. Ac
 - Throughput: measure a per-point budget instead of extrapolating.
 - Physics: jitter budget (noise/slope), V/div per HV, spot-size measurement, three-way timing, >= 500 waveforms for resolution points, laser settings as required attributes.
 Not accepted as facts yet (unverified): stage accuracy/backlash numbers from a reseller page for the LSM family; offset sign convention; whether pyvisa-py needs another udev rule. These are checked in T1/T2 or asked.
+
+## 12. Code review of the first build (2026-12-14)
+An independent Opus reviewer read the package. Fixed: `to_volts` now gives every point its own
+scale (was silently wrong when n_points == n_waveforms); HV ramp-down always sends OFF even with an
+alarm; timebase values (~1e-8 s) are now really compared; acquire type/mode, trigger sweep and
+source are always checked; transfer settings are read back; preamble format/type/count checked and
+re-read at the end of each point; Ctrl-C during `:DIGitize` sends a device clear; resume checks the
+point list, lab config and scope settings; HV check also needs the channel ON and VMON = VSET;
+deceleration checked; `Rig.close()` closes everything; hole inside the signal window gives NaN area.
+Open for Grigory: the one-direction XY approach (overshoot 0.05 mm) differs from tct's accepted
+"no overshoot" policy; HV is not ramped down automatically on an error (operator decides).
