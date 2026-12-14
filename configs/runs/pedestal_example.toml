@@ -20,7 +20,7 @@ wavelength_nm = 1054            # Grigory 2026-12-14 ("as far as I remember"): C
 nd_filter = "none"              # EXAMPLE
 
 [scope]
-format = "WORD"                 # T2 (2026-12-14): WORD carries about 12 real bits, BYTE only 8
+format = "BYTE"                 # T2 (2026-12-14): with RAW points WORD carries only 8 real bits, so BYTE (half the size)
 points_mode = "RAW"             # T2: RAW = the real ADC samples (0.5 ns at 2 GSa/s); NORMal gave 1000 interpolated points (0.1 ns)
 points = 1000                   # RAW returns all real samples up to this: 200 for the 100 ns window
 
