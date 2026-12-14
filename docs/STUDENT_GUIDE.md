@@ -55,6 +55,20 @@ t_ns = time_axis(r["preamble"][0, 1], v.shape[-1]) * 1e9   # nanoseconds, here f
 ```
 For pulse properties use `features.pulse_features(v_strips, t_ns, baseline_ns, signal_ns)`; the windows are in ns on this time axis (CHECK them for the real timebase).
 
+## 5b. Plots
+Every notebook uses the same look: the CMS style of mplhep, one panel = 6 x 6 inches, "UIC Laser TCT" above each panel.
+For your own plots:
+```python
+import matplotlib.pyplot as plt
+from laserdaq import plotting
+plotting.use_style()                                        # once per notebook
+fig, ax = plt.subplots(1, 2, figsize=plotting.size(1, 2))   # rows, columns -> 12 x 6 inches
+ax[0].plot(t_ns, volts[0, 1] * 1e3); ax[0].set(xlabel="t [ns]", ylabel="amplitude [mV]", title="Ch2")
+plotting.show()                                             # adds the labels (title goes to the right)
+```
+The y axis of a waveform plot is the real input voltage: the scope offset only moves the trace on the screen,
+so the baseline is near 0 mV whatever the offset is.
+
 ## 6. The flags
 Per waveform and channel (`r["flags"]`, a sum of bits):
 

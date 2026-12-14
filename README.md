@@ -53,7 +53,15 @@ python -m pip install -e '.[lab,notebook,dev]'   # DAQ PC: everything
 python -m pip install -e '.[notebook,dev]'       # laptop, analysis only (no instrument libraries)
 ```
 `lab` = instrument libraries (pyvisa, pyvisa-py, pyusb, zaber-motion, pyserial),
-`notebook` = Jupyter, matplotlib, scipy, `dev` = pytest.
+`notebook` = Jupyter, matplotlib, scipy, mplhep (CMS plot style), `dev` = pytest.
+
+**Plot style (mplhep).** All notebooks draw in the CMS style of [mplhep](https://mplhep.readthedocs.io), each panel
+6 x 6 inches, with "UIC Laser TCT" above it (`laserdaq/plotting.py`). mplhep comes with the `notebook` extra above.
+In an environment that was installed before this change, add it with
+```
+python -m pip install 'mplhep>=1.4'
+python -c "import mplhep; print(mplhep.__version__)"     # check: 1.4 or newer
+```
 
 **4. Make the environment visible in Jupyter:**
 ```
