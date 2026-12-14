@@ -152,7 +152,6 @@ class Scope:
         times     : array [n] Unix time (s) when each acquisition finished
         """
         sources = ",".join(f"CHANnel{c}" for c in self.channels)
-        datatype = "B" if self.dtype == np.uint8 else "H"
         codes, times, preambles = [], np.zeros(n), None
         for i in range(n):
             try:
@@ -166,17 +165,13 @@ class Scope:
                 raise RuntimeError("no trigger within the timeout: is the laser sync "
                                    "on Ch1?") from error
             times[i] = time.time()
-            one = []
-            for c in self.channels:
-                self.inst.write(f":WAVeform:SOURce CHANnel{c}")
-                one.append(self.inst.query_binary_values(":WAVeform:DATA?", datatype=datatype,
-                                                         container=np.array))
+            one = self.read_waveforms()
             if preambles is None:  # scale of each channel, read after the first trigger
-                preambles = np.array([self._preamble(c) for c in self.channels])
+                preambles = np.array([self.preamble(c) for c in self.channels])
                 self._check_preamble(preambles)
             codes.append(np.array(one, dtype=self.dtype))
         # read the scale again: if someone turned a knob during the point, stop
-        if not np.array_equal(preambles, np.array([self._preamble(c) for c in self.channels])):
+        if not np.array_equal(preambles, np.array([self.preamble(c) for c in self.channels])):
             raise RuntimeError("scope scale changed during the point (front panel touched?)")
         return np.array(codes), preambles, times
 
@@ -186,7 +181,22 @@ class Scope:
         if np.any(p[:, 0] != fmt) or np.any(p[:, 1] != 0) or np.any(p[:, 3] != 1):
             raise RuntimeError(f"unexpected preamble (format/type/count): {p[:, :4].tolist()}")
 
-    def _preamble(self, channel):
+    def read_waveforms(self):
+        """Read every channel of the acquisition already in the scope -> [n_ch, n_samples].
+
+        The scope is stopped after :DIGitize, so this can be called again (for example with
+        another format) and returns the SAME trigger. Test T2 uses this.
+        """
+        datatype = "B" if self.dtype == np.uint8 else "H"
+        one = []
+        for c in self.channels:
+            self.inst.write(f":WAVeform:SOURce CHANnel{c}")
+            one.append(self.inst.query_binary_values(":WAVeform:DATA?", datatype=datatype,
+                                                     container=np.array))
+        return np.array(one, dtype=self.dtype)
+
+    def preamble(self, channel):
+        """The 10 preamble numbers of one channel in the current transfer format."""
         self.inst.write(f":WAVeform:SOURce CHANnel{channel}")
         return [float(v) for v in self.inst.query(":WAVeform:PREamble?").split(",")]
 

@@ -27,13 +27,18 @@ class FakeScopeInstrument:
         self.rng = np.random.default_rng(seed)
         self.laser_on = laser_on
         self.timeout = 10000
-        self.fmt, self.source, self.n = "BYTE", 1, 1000
+        self.fmt, self.source, self.n, self.dx, self.mode = "BYTE", 1, 1000, 1e-10, "NOR"
         self.wave = {}
 
     # pyvisa-like methods -----------------------------------------------------
     def write(self, cmd):
         if cmd.startswith(":WAVeform:FORMat"):
             self.fmt = cmd.split()[1]
+        elif cmd.startswith(":WAVeform:POINts:MODE"):
+            # NORMal: 1000-point record every 0.1 ns (interpolated, as tct observed);
+            # RAW: the real 0.5 ns samples (2 GSa/s), 200 points over 100 ns
+            self.mode = cmd.split()[1].upper()[:3]
+            self.n, self.dx = (200, 5e-10) if self.mode == "RAW" else (1000, 1e-10)
         elif cmd.startswith(":WAVeform:SOURce"):
             self.source = int(cmd[-1])
 
@@ -44,7 +49,7 @@ class FakeScopeInstrument:
             self._digitize()
             return "1"
         transfer = {":WAVeform:FORMat?": self.fmt, ":WAVeform:UNSigned?": "1",
-                    ":WAVeform:BYTeorder?": "LSBF", ":WAVeform:POINts:MODE?": "NORM",
+                    ":WAVeform:BYTeorder?": "LSBF", ":WAVeform:POINts:MODE?": self.mode,
                     ":WAVeform:POINts?": str(self.n)}
         if cmd in transfer:
             return transfer[cmd]
@@ -61,7 +66,15 @@ class FakeScopeInstrument:
         return str(self.settings.get(_channel_key(cmd), "0"))
 
     def query_binary_values(self, cmd, datatype="B", container=np.array):
-        return container(self.wave[self.source])
+        # like the real scope: the stored trigger is converted to codes in the CURRENT format
+        fmt, self.fmt = self.fmt, "WORD"
+        p = self._preamble(self.source)
+        self.fmt = fmt
+        word = np.clip(np.round((self.wave[self.source] - p[8]) / p[7] + p[9]), 256, 65535)
+        word = (word // 16 * 16).astype(np.uint16)   # guide p.666: at most 12 real bits
+        if fmt == "WORD":
+            return container(word)
+        return container(np.clip(word >> 8, 1, 255).astype(np.uint8))  # BYTE = WORD truncated
 
     def clear(self):
         pass
@@ -76,10 +89,10 @@ class FakeScopeInstrument:
         word = self.fmt == "WORD"
         y_inc = scale * 8 / (65536 if word else 256)
         y_ref = 32768 if word else 128
-        return [1 if word else 0, 0, self.n, 1, 1e-10, -10e-9, 0, y_inc, offset, y_ref]
+        return [1 if word else 0, 0, self.n, 1, self.dx, -10e-9, 0, y_inc, offset, y_ref]
 
     def _digitize(self):
-        t_ns = np.arange(self.n) * 0.1 - 10.0
+        t_ns = np.arange(self.n) * self.dx * 1e9 - 10.0
         x, y = self.where()
         for ch in (1, 2, 3, 4):
             if ch == 1:   # sync: 0 -> 2.5 V step at 30 ns (+ a little jitter)
@@ -91,11 +104,7 @@ class FakeScopeInstrument:
                 t0 = 50 + self.rng.normal(0, 0.02)
                 rise = 1 / (1 + np.exp(-(t_ns - t0) / 0.2))
                 v = -amp * rise * np.exp(-np.clip(t_ns - t0, 0, None) / 2.0)
-            v = v + self.rng.normal(0, 0.001 if ch > 1 else 0.02, self.n)
-            p = self._preamble(ch)
-            codes = np.round((v - p[8]) / p[7] + p[9])
-            top = 65535 if self.fmt == "WORD" else 255
-            self.wave[ch] = np.clip(codes, 1, top).astype(np.uint16 if top > 255 else np.uint8)
+            self.wave[ch] = v + self.rng.normal(0, 0.001 if ch > 1 else 0.02, self.n)
 
 
 _QUERY_KEYS = {"acquire_type": ":ACQuire:TYPE?", "acquire_mode": ":ACQuire:MODE?",
