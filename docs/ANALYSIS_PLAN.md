@@ -63,5 +63,5 @@ and PDF plots. Final format for long-term analysis (ROOT or HDF5) is still open;
 
 ## Open points for Grigory
 1. Signal-present threshold and drift pass/fail limits.
-2. ~~Strip pitch / gap layout~~ answered: 500 um pitch, 50 um strip width (set in the A4 settings cell, `PITCH_UM`, `STRIP_WIDTH_UM`). The axis across the strips is still to CHECK.
+2. ~~Strip pitch / gap layout~~ answered: 500 um pitch, 50 um strip width (set in the A4 settings cell, `PITCH_UM`, `STRIP_WIDTH_UM`). Axis across the strips: `POSITION_AXIS`, believed "x" (CHECK).
 3. Which strip pairs to use, and the target precision on sigma_t and sigma_x.
