@@ -50,22 +50,36 @@ class HV:
             port = serial.Serial(cfg["port"], baudrate=9600, bytesize=8, parity="N",
                                  stopbits=1, timeout=cfg.get("timeout_s", 2.0))
         self.port = port
+        self.port.reset_input_buffer()   # drop anything left from an earlier session
         name = self._ask("$CMD:MON,PAR:BDNAME")
         if name != cfg["board_name"]:
             raise RuntimeError(f"HV board name {name!r} != {cfg['board_name']!r}")
 
-    def _ask(self, command):
-        self.port.write((command + "\r\n").encode("ascii"))
-        for _ in range(32):  # skip stray lines until the #CMD answer
-            line = self.port.readline().decode("ascii", "replace")
-            if not line:
-                raise RuntimeError(f"no answer from HV supply to {command}")
-            if line.startswith("#CMD:"):
-                body = line.strip()
-                if body.startswith("#CMD:ERR"):
-                    raise RuntimeError(f"HV supply refused {command}: {body}")
-                return parse_value(body)
-        raise RuntimeError(f"no #CMD answer to {command}")
+    def _ask(self, command, tries=3):
+        """Send one MON command and return its value (text). Retries a garbled answer.
+
+        Before every try the input buffer is emptied, so an old, stale answer (e.g. left
+        over from an interrupted session) cannot be taken as the answer to this command.
+        A complete answer is one line '#CMD:OK,VAL:<value>' ending in CR LF with a value.
+        '#CMD:ERR' is a real refusal: raised at once, never retried.
+        """
+        bad = []
+        for _ in range(tries):
+            self.port.reset_input_buffer()
+            self.port.write((command + "\r\n").encode("ascii"))
+            line = ""
+            for _ in range(32):  # skip stray lines until the #CMD answer
+                line = self.port.readline().decode("ascii", "replace")
+                if not line or line.startswith("#CMD:"):
+                    break
+            if line.startswith("#CMD:ERR"):
+                raise RuntimeError(f"HV supply refused {command}: {line.strip()}")
+            if line.startswith("#CMD:OK") and line.endswith("\r\n") and parse_value(line.strip()):
+                if bad:
+                    print(f"HV: {command} needed {len(bad) + 1} tries (bad answers: {bad})")
+                return parse_value(line.strip())
+            bad.append(line)
+        raise RuntimeError(f"HV supply gave no valid answer to {command} in {tries} tries: {bad}")
 
     def mon(self, par):
         return self._ask(f"$CMD:MON,CH:{self.ch},PAR:{par}")

@@ -155,7 +155,8 @@ class FakeHVPort:
 
     def __init__(self, vset=150.0, imon=0.3, board="DT5519E"):
         self.values = {"VSET": vset, "VMON": vset, "IMON": imon, "STAT": 1}
-        self.board, self.reply, self.sent = board, b"", []
+        self.board, self.reply, self.sent = board, "", []
+        self.garbled = []                      # tests: bad lines returned before the real answers
 
     def write(self, data):
         cmd = data.decode().strip()
@@ -178,8 +179,14 @@ class FakeHVPort:
         return len(data)
 
     def readline(self):
+        if self.garbled:                       # tests: answers that a real port can give
+            self.reply, out = "", self.garbled.pop(0)
+            return out.encode()
         out, self.reply = self.reply.encode(), b""
         return out
+
+    def reset_input_buffer(self):
+        self.reply = ""
 
     def close(self):
         pass

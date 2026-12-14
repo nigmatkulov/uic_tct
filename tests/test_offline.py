@@ -72,6 +72,19 @@ def test_hv_value_parsing():
         parse_value("#CMD:OK,VAL:1.0;2.0;")                    # several channels: refused
 
 
+def test_hv_retries_garbled_answer_but_not_err(cfg):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    rig.hv.port.garbled = ["#CMD:OK\r\n", "#CMD:OK,VA"]       # value-less, then cut-off line
+    assert rig.hv.read()["vset_v"] == 150.0                     # third try is good
+    rig.hv.port.garbled = ["", "", ""]                          # no answer at all
+    with pytest.raises(RuntimeError, match="no valid answer"):
+        rig.hv.read()
+    rig.hv.port.garbled = ["#CMD:ERR,VAL:PAR\r\n"]            # a real refusal: no retry
+    with pytest.raises(RuntimeError, match="refused"):
+        rig.hv.read()
+
+
 def test_stage_limits_and_z_order(cfg):
     lab, run = cfg
     rig = fake.fake_rig(lab, run)
