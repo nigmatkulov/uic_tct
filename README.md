@@ -73,6 +73,18 @@ open the USB device. The tct udev rule only covers the `/dev/usbtmc0` node, so i
 listed, the USB permission is the first thing to check (test T1). If pyvisa cannot reach the
 scope at all, the direct `/dev/usbtmc0` transport of tct can be copied into `scope.py` (not done yet).
 
+**"ValueError: No device found" when the scope is opened (Linux).** pyvisa-py opens the scope through
+libusb (`/dev/bus/usb/...`), not through `/dev/usbtmc0`. The tct udev rule only opens `/dev/usbtmc0`
+to the `dialout` group, so libusb cannot read the scope's serial number and pyvisa-py finds no device.
+Check: `sudo .venv/bin/python -c "import pyvisa; print(pyvisa.ResourceManager('@py').list_resources())"`.
+If the scope is listed as root but not as you, it is this permission. Fix (once, as root), file
+`/etc/udev/rules.d/99-keysight-mso7104b-usb.rules` with one line:
+```
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0957", ATTRS{idProduct}=="175d", GROUP="dialout", MODE="0660"
+```
+then `sudo udevadm control --reload-rules && sudo udevadm trigger`, unplug and replug the scope USB cable,
+and check that you are in `dialout` (`id`). Fedora also needs the libusb package (`sudo dnf install libusb1`).
+
 ## Run the tests (no hardware needed)
 ```
 python -m pytest -q
