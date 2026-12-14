@@ -122,6 +122,24 @@ def test_run_write_read_resume(cfg, tmp_path):
     assert r["attrs"]["run_config_sha256"] == config.load(RUN)[2]
 
 
+def test_planned_stop_and_resume(cfg, tmp_path):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    path = tmp_path / "t7.h5"
+    pts = scan.xy_points([154.0, 155.0], [114.5, 115.0], 145.0, reference=(155.0, 115.0), every_rows=0)
+    writer, _ = scan.start_run(rig, path, LAB, RUN)
+    with pytest.raises(KeyboardInterrupt):                # test T7: planned stop
+        scan.take_points(rig, writer, pts, progress=False, stop_after=2)
+    writer.close()
+    assert read_run(path)["n_points"] == 2
+    writer, _ = scan.start_run(rig, path, LAB, RUN, resume=True)
+    scan.take_points(rig, writer, pts, progress=False)    # resume finishes the list
+    writer.close()
+    r = read_run(path)
+    assert r["n_points"] == len(pts)
+    assert np.allclose(np.column_stack([r["points"][k] for k in ("kind", "x_mm", "y_mm", "z_mm")]), np.array(pts, float))
+
+
 def test_features_on_fake_pulse(cfg):
     lab, run = cfg
     rig = fake.fake_rig(lab, run)
