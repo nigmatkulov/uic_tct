@@ -217,6 +217,8 @@ def code_flags(codes, previous=None, near_rail=2):
     bit 3 (8)  : within `near_rail` codes of either edge of the screen
     bit 4 (16) : identical to the previous acquisition (stale data?)
     """
+    if codes.dtype not in (np.uint8, np.uint16):   # an int64 copy would make every sample "near rail"
+        raise TypeError(f"code_flags needs raw uint8/uint16 scope codes, got {codes.dtype}")
     top = np.iinfo(codes.dtype).max
     f = np.zeros(codes.shape[:2], dtype=np.uint8)
     f |= np.any(codes == 0, axis=-1) * np.uint8(1)

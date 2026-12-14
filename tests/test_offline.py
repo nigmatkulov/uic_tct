@@ -115,7 +115,8 @@ def test_run_write_read_resume(cfg, tmp_path):
     writer.close()
     r = read_run(path)
     assert r["n_points"] == len(pts)
-    assert r["codes"].shape == (len(pts), 50, 4, 1000)
+    assert r["codes"].shape == (len(pts), 50, 4, 200)    # RAW: 100 ns at 2 GSa/s
+    assert r["codes"].dtype == np.uint16                 # WORD
     assert list(r["points"]["kind"]).count(scan.REFERENCE) == 3
     assert np.allclose(r["points"]["y_read_mm"], [p[2] for p in pts])
     assert r["attrs"]["run_config_sha256"] == config.load(RUN)[2]
