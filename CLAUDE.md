@@ -1,0 +1,34 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## What this project is
+`laser`: small, student-friendly data taking and analysis for laser (TCT) measurements of
+AC-LGAD sensors. Started 2026-12-14 from scratch. The older `../tct` project is a read-only
+reference for equipment and lessons learned; do not copy its size or complexity.
+See `PROMPT.md` for the task and `docs/PLAN.md` for the current plan.
+
+## Equipment (from ../tct docs; confirm anything else with the user)
+- Oscilloscope: Agilent/Keysight InfiniiVision MSO7104B, USBTMC.
+- Stages: 3 x Zaber X-LSM200A (X, Y, Z = focus), one daisy chain, FTDI serial.
+- HV: CAEN DT5519EN (negative polarity).
+- Laser, LV and amplifier settings are set by hand and written to run metadata.
+- Expected maximum laser signal: up to 100 mV.
+
+## Hard rules
+- Never invent hardware commands, limits, rates, geometry or calibration values. Cite a tct doc,
+  vendor manual, captured evidence, or the user's answer. If missing: ask the user.
+- Claude never connects to, moves or reconfigures real hardware. The user runs hardware steps.
+- Never modify measurement files. Analysis writes new files in a new directory.
+- Commit locally after each milestone. Never push.
+
+## Style
+- Audience is students: short functions, vectorized NumPy, comments that explain the physics.
+- Units in names (`_s`, `_ns`, `_v`, `_mv`, `_mm`). Windows in ns, not record fractions.
+- One shared pulse-feature function used by every analysis.
+- Notebooks hold configuration, one call per step, and plots; logic lives in the package.
+- Use Context7 for library APIs before writing code that uses them.
+
+## Models
+Docs and simple code: Sonnet or Haiku subagents. Planning, reviews, assessments, task lists:
+Opus 5.5 at medium effort.
