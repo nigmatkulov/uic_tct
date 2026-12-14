@@ -1,10 +1,11 @@
-# laser_nb: notebooks and docs for laser-TCT data taking
+# laser: data taking and analysis for laser-TCT measurements
 
-Student-friendly Jupyter notebooks for the small `laserdaq` package (AC-LGAD strip sensors, pulsed NKT PILAS laser,
-Agilent MSO7104B scope, three Zaber stages, CAEN DT5519EN HV). The notebooks only use functions that exist in `laserdaq`.
-These files are meant to be merged into the project folder that holds `laserdaq/`, `configs/lab.toml`
-and `configs/runs/xy_example.toml` (the notebooks use paths relative to that folder).
-Plan and background: [docs/PLAN.md](docs/PLAN.md). For students: [docs/STUDENT_GUIDE.md](docs/STUDENT_GUIDE.md).
+A small, student-friendly project: the `laserdaq` package (about 1,300 lines) plus Jupyter notebooks
+for AC-LGAD strip sensors with a pulsed NKT PILAS laser, an Agilent MSO7104B scope, three Zaber stages
+and a CAEN DT5519EN HV supply. Paths in the notebooks are relative to this folder.
+
+Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan](docs/ANALYSIS_PLAN.md),
+[student guide](docs/STUDENT_GUIDE.md), [test log](docs/test_log.md).
 
 ## Install
 ```
@@ -30,6 +31,10 @@ Notebooks 01-04 start with `USE_FAKE = True`: they run on fake instruments, so y
 Set `USE_FAKE = False` only on the DAQ PC, after reading the safety rules below.
 All values marked `EXAMPLE` or `CHECK` in the run files are placeholders: replace them before a real run.
 Copy a run file and edit the copy for each measurement.
+
+Hardware tests (see the test plan): `notebooks/tests/T2_...` to `T6_...`.
+Analysis (see the analysis plan): `notebooks/analysis/A1_feature_table.ipynb` (always first) to
+`A6_bias_scan.ipynb`. Each makes its own fake data when `MAKE_FAKE_DATA = True`.
 
 ## Where the data go
 `output/<date>/<run name>/<run name>.h5`, one HDF5 file per run (notebook 04: one file per HV value, with the voltage in the name).

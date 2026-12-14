@@ -1,0 +1,32 @@
+"""Checks of the analysis helpers on numbers with a known answer."""
+
+import numpy as np
+import pytest
+
+from laserdaq import analysis
+
+
+def test_core_sigma_ignores_outliers():
+    rng = np.random.default_rng(0)
+    x = np.concatenate([rng.normal(0, 1, 20000), rng.uniform(-20, 20, 500)])
+    mean, sigma, err, n = analysis.core_sigma(x)
+    assert sigma == pytest.approx(1.0, abs=0.03) and abs(mean) < 0.03
+
+
+def test_three_way():
+    s = analysis.three_way(np.hypot(1, 2), np.hypot(1, 3), np.hypot(2, 3))
+    assert np.allclose(s, (1, 2, 3))
+
+
+def test_fit_edge_finds_spot_size():
+    rng = np.random.default_rng(1)
+    u = np.linspace(-1, 1, 41)
+    y = analysis.edge_model(u, 50, 0.1, 0.05, 2) + rng.normal(0, 0.5, u.size)
+    p, e = analysis.fit_edge(u, y)
+    assert p[2] == pytest.approx(0.05, abs=5 * e[2])
+
+
+def test_position_calibration_round_trip():
+    pos = np.linspace(0, 0.5, 51)
+    f = 1 - pos / 0.5
+    assert np.allclose(analysis.calibrate_position(f, pos, 1)(f), pos)

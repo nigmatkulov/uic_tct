@@ -1,0 +1,146 @@
+"""Analysis helpers used by the notebooks in notebooks/analysis/ (see docs/ANALYSIS_PLAN.md).
+
+Kept small on purpose: each function does one physics step and says how in its docstring.
+"""
+
+import json
+from pathlib import Path
+
+import h5py
+import numpy as np
+from scipy.optimize import curve_fit
+from scipy.special import erf
+
+from . import features
+from .scope import time_axis, to_volts
+from .storage import read_run
+
+
+# -- A1: feature table -----------------------------------------------------------
+def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5):
+    """Compute pulse features for every waveform of a run and save them to ``out_path``.
+
+    strip_windows : dict(baseline_ns=(a, b), signal_ns=(c, d)) for the strips (negative pulses)
+    sync_windows  : same for channel 1 (laser sync, positive edge); None = skip channel 1
+    Returns a dict {feature: array [point, waveform, channel]} plus "points" and "channels".
+    One point at a time is converted, so long runs do not fill the memory.
+    """
+    run = read_run(run_path, load_codes=False)
+    channels = list(run["attrs"]["channels"])
+    table = {}
+    with h5py.File(run_path, "r") as f:
+        for p in range(run["n_points"]):
+            v = to_volts(f["codes"][p], run["preamble"][p])          # [wf, ch, samples]
+            t_ns = time_axis(run["preamble"][p][0], v.shape[-1]) * 1e9
+            per_ch = []
+            for i, ch in enumerate(channels):
+                if ch == 1 and sync_windows is None:
+                    per_ch.append(None)
+                    continue
+                w, pol = (sync_windows, +1) if ch == 1 else (strip_windows, -1)
+                per_ch.append(features.pulse_features(v[:, i], t_ns, w["baseline_ns"],
+                                                      w["signal_ns"], polarity=pol, cfd=cfd))
+            keys = next(x for x in per_ch if x is not None).keys()
+            n_wf = v.shape[0]
+            for k in keys:
+                col = [x[k] if x is not None else np.full(n_wf, np.nan) for x in per_ch]
+                table.setdefault(k, []).append(np.stack(col, axis=-1))
+    table = {k: np.array(v) for k, v in table.items()}
+    table["flags"] = run["flags"]
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(out_path, "w-") as out:  # never overwrite
+        for k, v in table.items():
+            out[k] = v
+        for k, v in run["points"].items():
+            out["points/" + k] = v
+        out.attrs["source_run"] = str(run_path)
+        out.attrs["channels"] = channels
+        out.attrs["settings"] = json.dumps({"strip": strip_windows, "sync": sync_windows,
+                                            "cfd": cfd})
+    table["points"], table["channels"] = run["points"], channels
+    return table
+
+
+def load_table(path):
+    """Read a feature table written by ``feature_table``."""
+    with h5py.File(path, "r") as f:
+        t = {k: f[k][()] for k in f if k != "points"}
+        t["points"] = {k: f["points/" + k][()] for k in f["points"]}
+        t["channels"] = list(f.attrs["channels"])
+        t["settings"] = json.loads(f.attrs["settings"])
+    return t
+
+
+# -- statistics -------------------------------------------------------------------
+def core_sigma(x, n_sigma=2.0, iterations=10):
+    """Robust width: repeat (mean, std) using only values within +-n_sigma of the mean.
+
+    A few wrong timestamps then do not dominate the width. Returns (mean, sigma, sigma_err,
+    n_used); sigma_err = sigma / sqrt(2 (n - 1)) (Gaussian approximation).
+    The +-2 sigma cut removes ~5% of a true Gaussian, so sigma is ~12% too small; we
+    correct for it with the factor 1/0.8796 (the std of a Gaussian truncated at +-2 sigma).
+    """
+    x = np.asarray(x, float)
+    x = x[np.isfinite(x)]
+    if x.size < 5:
+        return np.nan, np.nan, np.nan, x.size
+    mean, sig = np.median(x), np.std(x)
+    for _ in range(iterations):
+        sel = x[np.abs(x - mean) < n_sigma * sig]
+        if sel.size < 5:
+            break
+        mean, sig = sel.mean(), sel.std(ddof=1) / _truncated_std(n_sigma)
+    n = sel.size
+    return mean, sig, sig / np.sqrt(2 * (n - 1)), n
+
+
+def _truncated_std(k):
+    """Standard deviation of a unit Gaussian truncated to [-k, k]."""
+    from scipy.stats import truncnorm
+    return truncnorm(-k, k).std()
+
+
+def three_way(s12, s13, s23):
+    """Split the widths of three differences into the three single-channel widths.
+
+    s12^2 = s1^2 + s2^2, s13^2 = s1^2 + s3^2, s23^2 = s2^2 + s3^2 (uncorrelated channels).
+    Returns (s1, s2, s3); NaN where the square would be negative (inconsistent input).
+    """
+    a, b, c = s12 ** 2, s13 ** 2, s23 ** 2
+    sq = np.array([(a + b - c) / 2, (a + c - b) / 2, (b + c - a) / 2])
+    return tuple(np.where(sq >= 0, np.sqrt(np.abs(sq)), np.nan))
+
+
+# -- A3: edge / focus ----------------------------------------------------------------
+def edge_model(u, amp, u0, sigma, base):
+    """Signal of a Gaussian spot moving across a sharp edge (an error function)."""
+    return base + amp / 2 * (1 + erf((u - u0) / (np.sqrt(2) * sigma)))
+
+
+def fit_edge(u, y, y_err=None):
+    """Fit ``edge_model``; returns (params, errors) with params = amp, u0, sigma, base.
+
+    A negative amp means the signal drops across the edge. sigma is the spot size.
+    """
+    u, y = np.asarray(u, float), np.asarray(y, float)
+    start = [y[-1] - y[0], u[np.argmax(np.abs(np.gradient(y)))], (u[-1] - u[0]) / 10, y[0]]
+    p, cov = curve_fit(edge_model, u, y, p0=start, sigma=y_err, absolute_sigma=y_err is not None)
+    p[2] = abs(p[2])
+    return p, np.sqrt(np.diag(cov))
+
+
+# -- A4/A5: sharing and position ----------------------------------------------------
+def sharing_fraction(amp_left, amp_right):
+    """f = A_left / (A_left + A_right): 1 under the left strip, 0 under the right one."""
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return amp_left / (amp_left + amp_right)
+
+
+def calibrate_position(f, pos, degree=3):
+    """Fit stage position as a polynomial of the sharing fraction (one gap at a time).
+
+    Returns a function f -> position. Use it on OTHER rows than the ones it was fitted on.
+    """
+    good = np.isfinite(f) & np.isfinite(pos)
+    coef = np.polyfit(f[good], pos[good], degree)
+    return np.poly1d(coef)
