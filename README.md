@@ -56,7 +56,7 @@ python -m pip install -e '.[notebook,dev]'       # laptop, analysis only (no ins
 `notebook` = Jupyter, matplotlib, scipy, mplhep (CMS plot style), `dev` = pytest.
 
 **Plot style (mplhep).** All notebooks draw in the CMS style of [mplhep](https://mplhep.readthedocs.io), each panel
-6 x 6 inches, with "UIC Laser TCT" above it (`laserdaq/plotting.py`). mplhep comes with the `notebook` extra above.
+6 x 6 inches, with "ePIC Laser TCT" above it (`laserdaq/plotting.py`). mplhep comes with the `notebook` extra above.
 In an environment that was installed before this change, add it with
 ```
 python -m pip install 'mplhep>=1.4'

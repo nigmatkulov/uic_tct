@@ -8,7 +8,7 @@ Use in a notebook:
     ...
     plotting.show()                                        # label every panel, tight layout, show
 
-The label above each panel reads "UIC Laser TCT" (not "CMS": these are not CMS results).
+The label above each panel reads "ePIC Laser TCT" (only the style is CMS).
 A panel title, if set, is moved to the right-hand side of that label line.
 mplhep: https://mplhep.readthedocs.io (install: pip install mplhep, part of the [notebook] extra).
 """
@@ -16,7 +16,7 @@ mplhep: https://mplhep.readthedocs.io (install: pip install mplhep, part of the 
 import matplotlib.pyplot as plt
 
 PANEL_IN = 6.0          # size of one panel in inches (Grigory, 2026-12-14)
-LABEL = ("UIC", "Laser TCT")
+LABEL = ("ePIC", "Laser TCT")
 
 
 def use_style():
@@ -32,7 +32,7 @@ def size(nrows=1, ncols=1):
 
 
 def label(ax, right=None):
-    """Write 'UIC Laser TCT' above the panel, and `right` (e.g. a title) on the right."""
+    """Write "ePIC Laser TCT" above the panel, and `right` (e.g. a title) on the right."""
     import mplhep as mh
     mh.label.exp_label(exp=LABEL[0], text=LABEL[1], data=True, com=None, rlabel=right or "",
                        loc=0, fontsize=16, ax=ax)

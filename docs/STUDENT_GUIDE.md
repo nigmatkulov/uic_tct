@@ -56,7 +56,7 @@ t_ns = time_axis(r["preamble"][0, 1], v.shape[-1]) * 1e9   # nanoseconds, here f
 For pulse properties use `features.pulse_features(v_strips, t_ns, baseline_ns, signal_ns)`; the windows are in ns on this time axis (CHECK them for the real timebase).
 
 ## 5b. Plots
-Every notebook uses the same look: the CMS style of mplhep, one panel = 6 x 6 inches, "UIC Laser TCT" above each panel.
+Every notebook uses the same look: the CMS style of mplhep, one panel = 6 x 6 inches, "ePIC Laser TCT" above each panel.
 For your own plots:
 ```python
 import matplotlib.pyplot as plt
