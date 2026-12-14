@@ -201,3 +201,4 @@ Open for Grigory: the one-direction XY approach (overshoot 0.05 mm) differs from
   in focus scans all X/Y points of one Z are finished before Z changes.
 - Data directory is chosen by the operator (`DATA_DIR` in each notebook).
 - No resolution targets are given on purpose; run length follows from the number of points and triggers.
+- No dedicated pedestal run (Grigory): noise comes from the pre-pulse window of every waveform; notebook 01 stays as an optional tool. Not covered: laser-driver pickup at the pulse time.

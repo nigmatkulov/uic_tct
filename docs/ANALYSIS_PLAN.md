@@ -8,14 +8,14 @@ step and plots, with text that explains the physics.
 ## Step A1: feature table (every run)
 - Convert codes to volts with each point's own preamble. Time axis in ns.
 - Strips (Ch2-4): `polarity = -1`. Laser sync (Ch1): `polarity = +1`, its own windows.
-- Windows in ns, chosen once per setup from a pedestal and a signal run, written to the results.
+- Windows in ns, chosen once per setup from a signal run (the baseline window lies before the pulse), written to the results.
 - Output: `features.h5` with arrays [point, waveform, channel] for every feature + the points table
   + the settings used. All later steps read this table, not the waveforms.
 - Quality cuts (recorded, never silent): flags (hole, clip, near rail, stale), sync edge present on Ch1,
   `amp > N x noise` for "signal present" (N = 5, EXAMPLE).
 
 ## Step A2: data quality (every run, first look)
-- Noise and baseline per channel vs time (pedestal and pre-pulse window).
+- Noise and baseline per channel vs time (pre-pulse window).
 - HV: VMON, IMON vs time; any change > tolerance is reported.
 - Drift: reference-point amplitude and mean dt vs time. Report the change in % and ps.
   Pass/fail limits are to be agreed with Grigory (OPEN).
@@ -43,8 +43,8 @@ step and plots, with text that explains the physics.
 - dt between a strip and the laser sync (Ch1), and between two strips (no trigger in it).
 - Width with a robust Gaussian core (iterative +-2 sigma), with error bars.
 - Three-way method at points where two strips see signal: sigma_12^2 = s1^2 + s2^2 etc. ->
-  separates the Ch1 term from the strips (assumes uncorrelated noise; checked with the pedestal
-  correlation matrix, test T5).
+  separates the Ch1 term from the strips (assumes uncorrelated noise; checked with the
+  correlation of pre-pulse samples, test T5).
 - Time walk: dt vs 1/amplitude in equal-statistics bins; correction fitted on calibration rows.
 - Jitter estimate noise / slope per waveform, shown next to the measured width.
 - Statistics: an rms from N = 50 waveforms has about 10% error; resolution numbers use the

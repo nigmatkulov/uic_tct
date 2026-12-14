@@ -22,7 +22,7 @@ python -m pytest -q
 | Notebook | What it does | Run file |
 |---|---|---|
 | `notebooks/00_hardware_check.ipynb` | Reads scope settings, `*OPT?`, stage positions and HV status of the REAL instruments. Nothing moves, no HV change. | none |
-| `notebooks/01_pedestal.ipynb` | Laser firing, beam BLOCKED: noise per channel. | `configs/runs/pedestal_example.toml` |
+| `notebooks/01_pedestal.ipynb` | Optional (not needed now): run with no light on the sensor. Noise is taken from the pre-pulse window of every waveform instead. | `configs/runs/pedestal_example.toml` |
 | `notebooks/02_focus_scan.ipynb` | Profile across a strip edge at several Z. | `configs/runs/focus_example.toml` |
 | `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points. | `configs/runs/xy_example.toml` |
 | `notebooks/04_bias_scan.ipynb` | One XY scan per HV value (up-down order). | `configs/runs/bias_example.toml` |
