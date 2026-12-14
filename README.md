@@ -12,10 +12,15 @@ Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan]
 A virtual environment (`.venv/`) is a private Python installation inside this folder, so the
 packages of this project do not mix with the system ones. It is ignored by git.
 
-**1. Check Python** (3.11 or newer is needed, for `tomllib`):
+**1. Check Python** (3.11 to 3.14; 3.11 or newer is needed for `tomllib`):
 ```
 python3 --version
 ```
+Use Python 3.11 to 3.14. h5py (the HDF5 library) has ready-made wheels only up to 3.14
+(h5py 3.16, checked Dec 2026). With a newer Python, e.g. 3.15, pip tries to compile h5py and
+fails with "pkg-config probably not installed". Fix: make the venv with an older Python, e.g.
+`brew install python@3.13` and then `python3.13 -m venv .venv` in step 2.
+(Advanced alternative: `brew install pkg-config hdf5` and install with `HDF5_DIR=$(brew --prefix hdf5)`.)
 
 **2. Create and activate the environment** (from the project folder):
 ```

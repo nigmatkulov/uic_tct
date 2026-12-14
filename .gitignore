@@ -7,3 +7,4 @@ output/
 *.root
 *.h5
 .DS_Store
+*.egg-info/
