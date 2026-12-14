@@ -1,0 +1,46 @@
+# One measurement = one run file. Copy this file, rename it, edit it.
+# Values marked EXAMPLE are placeholders: replace them before a real run.
+
+[run]
+type = "xy"                     # pedestal | focus | xy | bias
+sensor_id = "EXAMPLE-SENSOR"
+operator = "EXAMPLE"
+n_waveforms = 50                # per point [Grigory]
+strip_channels = [2, 3, 4]      # scope channels of the strips; channel 1 = laser sync
+room_temp_c = 21.0              # typed by hand until a thermometer exists. EXAMPLE
+
+[laser]                         # typed by hand from the laser controller
+model = "NKT PILAS, EGI-D2-40"
+rate_hz = 1000                  # [Grigory 2026-12-14]
+tune_percent = 0.0              # EXAMPLE
+wavelength_nm = 0               # EXAMPLE, ask
+nd_filter = "none"              # EXAMPLE
+
+[scope]
+format = "BYTE"                 # BYTE or WORD: decided by test T2
+points_mode = "NORMal"          # NORMal or RAW: decided by test T2
+points = 1000
+
+[scope.expected]
+# The run refuses to start unless the scope answers exactly these values.
+# Fill them from the table printed by notebooks/00_hardware_check.ipynb.
+sample_rate = 2.0e9
+timebase_scale = 1.0e-8
+timebase_position = 3.99e-8     # tct value
+ch1_scale = 1.0                 # laser sync, tct value
+ch2_scale = 0.02                # 20 mV/div for pulses up to 100 mV (plan 4.1)
+ch3_scale = 0.02
+ch4_scale = 0.02
+ch2_offset = -0.06              # centre of screen at -60 mV: baseline 1 div below the top
+ch3_offset = -0.06
+ch4_offset = -0.06
+ch2_bwlimit = 0                 # 25 MHz filter must be OFF
+ch3_bwlimit = 0
+ch4_bwlimit = 0
+
+[scan]
+x_mm = [150.0, 160.0, 0.5]      # start, stop, step. EXAMPLE
+y_mm = [114.0, 116.0, 0.05]     # EXAMPLE
+z_mm = 145.0                    # from the focus run. EXAMPLE
+reference_xy_mm = [155.0, 115.0]   # drift check point. EXAMPLE
+reference_every_rows = 5

@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "laserdaq"
+version = "0.1.0"
+description = "Small, student-friendly laser (TCT) data taking for AC-LGAD sensors"
+requires-python = ">=3.11"
+dependencies = ["numpy>=2", "h5py>=3.12"]
+
+[project.optional-dependencies]
+lab = ["pyvisa>=1.14", "pyvisa-py", "pyusb", "zaber-motion>=10,<11", "pyserial>=3.5"]
+notebook = ["jupyter", "matplotlib>=3.9", "scipy>=1.14"]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["laserdaq"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,36 @@
+# Laboratory configuration: ports, serial numbers and SAFETY LIMITS.
+# Change only after checking the setup. Sources in [brackets]; "CHECK" = must be confirmed.
+
+[scope]
+# VISA resource built from USB id 0957:175d and serial MY50341032 [tct docs/hardware.md].
+# CHECK in notebook 00 with pyvisa.ResourceManager().list_resources().
+resource = "USB0::0x0957::0x175D::MY50341032::0::INSTR"
+timeout_s = 10.0          # a :DIGitize without trigger fails after this time
+
+[stages]
+# [tct docs/hardware.md, configs/hardware/cronus_zaber_motion_safety.json]
+port = "/dev/serial/by-id/usb-FTDI_USB_Serial_Converter_FTEA2T8Y-if00-port0"
+serials = { x = 62803, y = 62802, z = 62801 }
+machine_limits_mm = { x = [0.0, 200.0], y = [0.0, 200.0], z = [0.0, 200.0] }
+# Valid ONLY for the sensor/holder installed during tct commissioning. CHECK for a new sensor.
+operational_limits_mm = { x = [139.0, 171.0], y = [105.0, 125.0], z = [0.0, 168.5] }
+position_tolerance_mm = 0.005
+settle_s = { x = 0.1, y = 0.1, z = 0.25 }            # provisional in tct; checked in test T4
+maxspeed_mm_s = { x = 5.999866, y = 5.999866, z = 5.999866 }
+accel_mm_s2 = { x = 59.59, y = 59.59, z = 59.59 }
+# Design choice of this project (not a measured backlash): X and Y are approached from
+# smaller values, starting this far below the target. 0 switches it off.
+approach_overshoot_mm = 0.05
+
+[hv]
+# [tct docs/caen_dt55xxe.md]
+port = "/dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00"
+board_name = "DT5519E"
+channel = 0                     # native CAEN channel of the sensor
+max_voltage_v = 510.0           # tct configured limit
+imon_abort_ua = 2.5             # tct IV software threshold default. CHECK for laser runs
+# CHECK: the three values below are first guesses of this project, not from a manual.
+voltage_tolerance_v = 1.0
+ramp_timeout_s = 300.0
+settle_s = 30.0
+timeout_s = 2.0

@@ -1,0 +1,120 @@
+"""Offline tests with fake instruments. Run:  python -m pytest -q   (takes a few seconds)."""
+
+import numpy as np
+import pytest
+
+from laserdaq import config, fake, features, scan, scope
+from laserdaq.storage import RunWriter, read_run
+
+LAB = "configs/lab.toml"
+RUN = "configs/runs/xy_example.toml"
+
+
+@pytest.fixture
+def cfg():
+    return config.load(LAB)[0], config.load(RUN)[0]
+
+
+def test_decode_special_codes():
+    codes = np.array([[[0, 1, 128, 255]]], dtype=np.uint8)
+    pre = np.zeros((1, 10)); pre[0, 7], pre[0, 8], pre[0, 9] = 0.001, -0.06, 128
+    v = scope.to_volts(codes, pre)
+    assert np.isnan(v[0, 0, 0])                       # hole
+    assert v[0, 0, 2] == pytest.approx(-0.06)         # code = y_reference -> y_origin
+    assert scope.code_flags(codes)[0, 0] == 1 | 2 | 4 | 8
+
+
+def test_time_axis_uses_x_reference():
+    pre = [0, 0, 5, 1, 1e-10, 2e-9, 2, 0, 0, 0]
+    assert scope.time_axis(pre, 5)[2] == pytest.approx(2e-9)
+
+
+def test_stale_flag():
+    c = np.ones((3, 2, 10), dtype=np.uint8) * 100
+    assert np.all(scope.code_flags(c)[1:] & 16)
+
+
+def test_compare_settings():
+    assert scope.compare_settings({"a": "2.0E+09", "b": "NORM"}, {"a": 2e9, "b": "norm"}) == []
+    assert scope.compare_settings({"a": "1"}, {"a": 2}) != []
+
+
+def test_stage_limits_and_z_order(cfg):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    with pytest.raises(ValueError):
+        rig.stages.move_to(100.0, 115.0, 145.0)      # X outside operational limits
+    ax = rig.stages.axes
+    rig.stages.move_to(155.0, 115.0, 100.0)
+    ax["z"].moves.clear(); ax["x"].moves.clear()
+    rig.stages.move_to(156.0, 115.0, 145.0)          # Z goes toward the sensor: Z last
+    assert ax["z"].moves == [145.0] and ax["x"].moves == [155.95, 156.0]
+
+
+def test_hv_guard(cfg):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    assert rig.hv.check(rig.hv.read()) == []
+    with pytest.raises(PermissionError):
+        rig.hv.set_voltage(100)
+    with pytest.raises(ValueError):
+        rig.hv.set_voltage(600, allow_change=True)
+
+
+def test_no_trigger_fails_cleanly(cfg):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run, laser_on=False)
+    with pytest.raises(RuntimeError, match="no trigger"):
+        rig.scope.acquire(1)
+
+
+def test_scope_settings_mismatch_refuses(cfg, tmp_path):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    rig.scope.inst.settings["ch2_scale"] = "0.05"
+    with pytest.raises(RuntimeError, match="ch2_scale"):
+        scan.start_run(rig, tmp_path / "r.h5", LAB, RUN)
+
+
+def test_run_write_read_resume(cfg, tmp_path):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    path = tmp_path / "run.h5"
+    pts = scan.xy_points([154.0, 155.0], [114.5, 115.0], 145.0, reference=(155.0, 115.0),
+                         every_rows=1)
+    writer, _ = scan.start_run(rig, path, LAB, RUN)
+    scan.take_points(rig, writer, pts[:3], progress=False)
+    writer.close()
+    with pytest.raises(FileExistsError):              # never overwrite a run
+        RunWriter(path, 5, 4, 1000)
+    writer, _ = scan.start_run(rig, path, LAB, RUN, resume=True)
+    scan.take_points(rig, writer, pts, progress=False)
+    writer.close()
+    r = read_run(path)
+    assert r["n_points"] == len(pts)
+    assert r["codes"].shape == (len(pts), 50, 4, 1000)
+    assert list(r["points"]["kind"]).count(scan.REFERENCE) == 3
+    assert np.allclose(r["points"]["y_read_mm"], [p[2] for p in pts])
+    assert r["attrs"]["run_config_sha256"] == config.load(RUN)[2]
+
+
+def test_features_on_fake_pulse(cfg):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    rig.stages.move_to(155.0, 115.0, 145.0)          # spot on the middle strip (channel 3)
+    codes, pre, _ = rig.scope.acquire(200)
+    v = scope.to_volts(codes, pre)
+    t_ns = scope.time_axis(pre[1], codes.shape[-1]) * 1e9
+    f = features.pulse_features(v[:, 1:], t_ns, (0, 40), (45, 60))
+    mid = f["amp_fit_mv"][:, 1]
+    assert 45 < np.median(mid) < 80                   # fake pulse: 80 mV scale, peak ~58 mV
+    assert abs(np.median(f["t_cfd_ns"][:, 1]) - 50) < 1.0
+    assert np.median(f["noise_mv"][:, 1]) == pytest.approx(1.0, rel=0.3)
+
+
+def test_cfd_backward_ignores_early_noise_spike():
+    t = np.arange(200) * 0.1
+    v = -np.where(t > 10, 0.05, 0.0)
+    v[50] = -0.04                                     # early spike above 50% of 50 mV
+    f = features.pulse_features(v[None], t, (0, 4), (4, 15))
+    assert f["t_cfd_ns"][0] == pytest.approx(10.05, abs=0.06)
