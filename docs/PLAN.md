@@ -202,3 +202,10 @@ Open for Grigory: the one-direction XY approach (overshoot 0.05 mm) differs from
 - Data directory is chosen by the operator (`DATA_DIR` in each notebook).
 - No resolution targets are given on purpose; run length follows from the number of points and triggers.
 - No dedicated pedestal run (Grigory): noise comes from the pre-pulse window of every waveform; notebook 01 stays as an optional tool. Not covered: laser-driver pickup at the pulse time.
+
+## 14. Later decisions and environment (2026-12-14, night)
+- Sensor geometry for the analysis: strip pitch 500 um, strip width 50 um (gap 450 um). Set in the A4
+  settings cell (`PITCH_UM`, `STRIP_WIDTH_UM`); the binary resolution pitch/sqrt(12) = 144 um is shown as a reference.
+- The stage axis across the strips is a notebook setting (`POSITION_AXIS`); currently believed to be X (CHECK).
+- Python 3.11 to 3.14: h5py 3.16 has no ready-made wheels for newer versions (3.15 failed on macOS).
+- Storage stays HDF5 (one file per run, crash-safe appends); a converter to ROOT can be added if wanted.
