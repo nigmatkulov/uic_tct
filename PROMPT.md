@@ -20,7 +20,7 @@ review "TCT review: data taking, analysis, improvement plan"
 5. Model use: simpler/faster models (Sonnet, Haiku) write docs and simple code; Opus 5.5 at
    medium effort does planning, critical reviews, assessments and task generation.
 6. Use Context7 for any library API (NumPy, uproot, h5py, pyvisa, zaber-motion, Jupyter...).
-7. Commit to the local git repository after each milestone. Do not push anywhere.
+7. Commit to the local git repository after each milestone. Push to GitHub only when asked.
 8. Never touch real hardware from Claude; Grigory runs hardware steps.
 
 ## Steps

@@ -27,7 +27,7 @@ See `PROMPT.md` for the task and `docs/PLAN.md` for the current plan.
 - Claude never connects to, moves or reconfigures real hardware. The user runs hardware steps.
 - HV is set by the operator only: `hv.py` stays read-only (no SET commands).
 - Never modify measurement files. Analysis writes new files in a new directory.
-- Commit locally after each milestone. Never push.
+- Commit locally after each milestone. Push to origin (private GitHub repo epic-laser) only when Grigory asks.
 
 ## Style
 - Audience is students: short functions, vectorized NumPy, comments that explain the physics.
