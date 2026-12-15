@@ -1,7 +1,7 @@
 # Analysis plan
 
 Every analysis starts from the raw run file (`storage.read_run`) and the ONE feature function
-(`features.pulse_features`). Raw files are never changed; results go to `output/analysis/<run>/`.
+(`features.pulse_features`). Raw files are never changed; results go to `output/analysis/<date folder>/<run>/`.
 Helpers live in `laserdaq/analysis.py`; notebooks in `notebooks/analysis/` hold settings, one call per
 step and plots, with text that explains the physics.
 
@@ -57,7 +57,7 @@ step and plots, with text that explains the physics.
 - Temperature: column kept; filled when the thermometer is installed.
 
 ## Outputs
-`output/analysis/<run>/features.h5`, `summary.json` (numbers with errors and the settings used),
+`output/analysis/<date folder>/<run>/features.h5`, `summary.json` (numbers with errors and the settings used),
 and PDF plots. Final format for long-term analysis (ROOT or HDF5) is still open; only
 `read_run` and the feature-table writer need to change.
 

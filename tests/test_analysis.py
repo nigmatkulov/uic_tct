@@ -40,3 +40,13 @@ def test_fit_dip_recovers_spot_sigma():
     p, e = analysis.fit_dip(u, y, 0.050, np.full(u.size, 0.2))
     assert abs(p[3] - 156.70) < 3 * e[3] + 1e-3
     assert abs(p[4] - 0.012) < 3 * e[4] + 2e-3
+
+
+def test_results_dir_keeps_date_folder():
+    """Two runs with the same name on different dates get different result folders."""
+    from laserdaq.analysis import results_dir
+    a = results_dir("output/2026-12-15/T6_edge_scan/T6_edge_scan.h5")
+    b = results_dir("output/2026-12-15-fine/T6_edge_scan/T6_edge_scan.h5")
+    assert a != b
+    assert str(b) == "output/analysis/2026-12-15-fine/T6_edge_scan"
+    assert str(results_dir("output/fake/line_fake.h5")) == "output/analysis/fake/line_fake"

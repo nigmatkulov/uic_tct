@@ -61,9 +61,29 @@ def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5)
     return table
 
 
-def load_table(path):
-    """Read a feature table written by ``feature_table``."""
+def results_dir(run_path):
+    """Folder for the results of one run: output/analysis/<date folder>/<run name>.
+
+    The date folder is kept so two runs with the same name (for example T6_edge_scan of
+    2026-12-15 and of 2026-12-15-fine) never share (and re-use) each other's results.
+    """
+    parts = list(Path(run_path).with_suffix("").parts)
+    if "output" in parts:                       # output/<date>/<run>/<run>.h5 -> <date>/<run>/<run>
+        parts = parts[parts.index("output") + 1:]
+    if len(parts) >= 2 and parts[-1] == parts[-2]:
+        parts = parts[:-1]                      # <date>/<run>/<run> -> <date>/<run>
+    return Path("output/analysis", *parts)
+
+
+def load_table(path, run_path=None):
+    """Read a feature table written by ``feature_table``.
+
+    With ``run_path`` given, refuse a table that was made from another run file.
+    """
     with h5py.File(path, "r") as f:
+        if run_path is not None and Path(f.attrs["source_run"]) != Path(run_path):
+            raise ValueError(f"{path} was made from {f.attrs['source_run']}, not {run_path}: "
+                             "delete it or check RUN_FILE")
         t = {k: f[k][()] for k in f if k != "points"}
         t["points"] = {k: f["points/" + k][()] for k in f["points"]}
         t["channels"] = list(f.attrs["channels"])
