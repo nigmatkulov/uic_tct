@@ -59,6 +59,7 @@ trigger_slope = "POS"
 trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
 
 [scan]
+region_mm = { x = [139.0, 171.0], y = [105.0, 125.0] }   # EXAMPLE: stages never leave it; set it to the 3 read-out strips (ch2-ch4)
 profile_axis = "y"              # "x" or "y": the axis that moves across the strip edge. EXAMPLE
 profile_mm = [114.0, 116.0, 0.1]   # start, stop, step along the profile axis. EXAMPLE
 fixed_mm = 155.0                # the other coordinate, kept fixed. EXAMPLE

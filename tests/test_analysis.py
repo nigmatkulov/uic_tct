@@ -30,3 +30,13 @@ def test_position_calibration_round_trip():
     pos = np.linspace(0, 0.5, 51)
     f = 1 - pos / 0.5
     assert np.allclose(analysis.calibrate_position(f, pos, 1)(f), pos)
+
+
+def test_fit_dip_recovers_spot_sigma():
+    from laserdaq import analysis
+    rng = np.random.default_rng(3)
+    u = np.arange(156.60, 156.80, 0.005)
+    y = analysis.dip_model(u, 19.0, -2.0, 0.85, 156.70, 0.012, 0.050) + rng.normal(0, 0.2, u.size)
+    p, e = analysis.fit_dip(u, y, 0.050, np.full(u.size, 0.2))
+    assert abs(p[3] - 156.70) < 3 * e[3] + 1e-3
+    assert abs(p[4] - 0.012) < 3 * e[4] + 2e-3

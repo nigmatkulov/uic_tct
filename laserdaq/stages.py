@@ -33,6 +33,9 @@ class Stages:
     def __init__(self, cfg, axes=None):
         self.cfg = cfg
         self.connection = None
+        # Optional scan region {"x": [lo, hi], "y": [lo, hi]} in mm, set from the run file by
+        # scan.start_run: only the 3 read-out strips may be lit (Grigory, 2026-12-15).
+        self.region = None
         if axes is None:
             axes = self._open()
         self.axes = axes
@@ -83,13 +86,19 @@ class Stages:
         """Read (x, y, z) in mm."""
         return tuple(float(self.axes[a].get_position(self._unit("mm"))) for a in AXES)
 
-    def check_target(self, xyz):
-        """Raise ValueError if any coordinate is outside the machine or operational limits."""
+    def check_target(self, xyz, region=True):
+        """Raise ValueError if any coordinate is outside the machine or operational limits
+        (and the scan region, unless ``region=False``: used for the short approach overshoot)."""
         for axis, value in zip(AXES, xyz):
             for table in ("machine_limits_mm", "operational_limits_mm"):
                 lo, hi = self.cfg[table][axis]
                 if not lo <= value <= hi:
                     raise ValueError(f"{axis} = {value} mm is outside {table} [{lo}, {hi}]")
+            if region and self.region and axis in self.region:
+                lo, hi = self.region[axis]
+                if not lo <= value <= hi:
+                    raise ValueError(f"{axis} = {value} mm is outside the scan region [{lo}, {hi}] "
+                                     "of the run file (the read-out strips)")
 
     def move_to(self, x, y, z):
         """Move safely to (x, y, z) mm. Returns the read-back position."""
@@ -97,7 +106,7 @@ class Stages:
         over = float(self.cfg["approach_overshoot_mm"])
         self.check_target(target)
         # the overshoot points must also be inside the limits
-        self.check_target((target[0] - over, target[1] - over, target[2]))
+        self.check_target((target[0] - over, target[1] - over, target[2]), region=False)
         z_now = self.position()[2]
         if target[2] < z_now:          # going up, away from the sensor: Z first
             self._move("z", target[2])

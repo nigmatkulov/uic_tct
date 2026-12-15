@@ -100,6 +100,10 @@ def start_run(rig, run_path, lab_file, run_file, resume=False):
     run_cfg, run_text, run_hash = config.load(run_file)
     lab_cfg, lab_text, lab_hash = config.load(lab_file)
     sc = config.require(run_cfg, "scope")
+    # every later move must stay on the read-out strips: [scan] region_mm of the run file
+    rig.stages.region = run_cfg.get("scan", {}).get("region_mm")
+    if rig.stages.region is None:
+        print("WARNING: the run file has no [scan] region_mm: only the lab limits are checked")
     observed = rig.scope.read_settings()
     problems = scope_mod.compare_settings(observed, sc["expected"])
     if problems:
@@ -150,6 +154,8 @@ def take_points(rig, writer, points, progress=True, stop_after=None):
         old = np.column_stack([stored[k][:first] for k in ("kind", "x_mm", "y_mm", "z_mm")])
         if len(points) < first or not np.allclose(old, np.array(points[:first], float)):
             raise RuntimeError("point list differs from the points already in the file")
+    for point in points[first:]:          # refuse the whole list before the first move
+        rig.stages.check_target(point[1:])
     previous = None
     t0 = time.time()
     try:

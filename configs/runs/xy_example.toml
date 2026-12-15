@@ -58,6 +58,7 @@ trigger_slope = "POS"
 trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
 
 [scan]
+region_mm = { x = [139.0, 171.0], y = [105.0, 125.0] }   # EXAMPLE: stages never leave it; set it to the 3 read-out strips (ch2-ch4)
 x_mm = [150.0, 160.0, 0.5]      # start, stop, step. EXAMPLE
 y_mm = [114.0, 116.0, 0.05]     # EXAMPLE
 z_mm = 145.0                    # from the focus run. EXAMPLE

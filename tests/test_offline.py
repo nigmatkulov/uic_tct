@@ -87,6 +87,18 @@ def test_hv_retries_garbled_answer_but_not_err(cfg):
         rig.hv.read()
 
 
+def test_scan_region_refuses_points_off_the_strips(cfg, tmp_path):
+    lab, run = cfg
+    rig = fake.fake_rig(lab, run)
+    writer, _ = scan.start_run(rig, tmp_path / "r.h5", LAB, RUN)
+    rig.stages.region = {"x": [154.0, 156.0], "y": [114.0, 116.0]}
+    pts = scan.xy_points([155.0, 157.0], [115.0], 145.0)          # 157.0 is outside the region
+    with pytest.raises(ValueError, match="scan region"):
+        scan.take_points(rig, writer, pts, progress=False)
+    assert writer.n_committed == 0                                  # refused before any point
+    writer.close()
+
+
 def test_stage_limits_and_z_order(cfg):
     lab, run = cfg
     rig = fake.fake_rig(lab, run)

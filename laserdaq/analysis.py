@@ -129,6 +129,30 @@ def fit_edge(u, y, y_err=None):
     return p, np.sqrt(np.diag(cov))
 
 
+def dip_model(u, base, slope, depth, u0, sigma, width):
+    """Signal of a Gaussian spot (sigma) moving across a metal strip of known ``width``.
+
+    The metal blocks the light: the signal (a straight line base + slope*(u-u0) around the
+    strip) is reduced by ``depth`` (0..1) times the part of the spot that falls on the metal.
+    """
+    s2 = np.sqrt(2) * sigma
+    on_metal = 0.5 * (erf((u - u0 + width / 2) / s2) - erf((u - u0 - width / 2) / s2))
+    return (base + slope * (u - u0)) * (1 - depth * on_metal)
+
+
+def fit_dip(u, y, width, y_err=None):
+    """Fit ``dip_model`` with the metal width fixed. Returns (params, errors) with
+    params = base, slope, depth, u0, sigma (same units as u). sigma is the spot size."""
+    u, y = np.asarray(u, float), np.asarray(y, float)
+    k = int(np.argmin(y))
+    start = [np.median(y), 0.0, min(0.9, max(0.1, 1 - y[k] / np.median(y))), u[k], width / 4]
+    lo = [-np.inf, -np.inf, 0.0, u.min(), width / 100]
+    hi = [np.inf, np.inf, 1.0, u.max(), 5 * width]
+    p, cov = curve_fit(lambda uu, *q: dip_model(uu, *q, width), u, y, p0=start, bounds=(lo, hi),
+                       sigma=y_err, absolute_sigma=y_err is not None)
+    return p, np.sqrt(np.diag(cov))
+
+
 # -- A4/A5: sharing and position ----------------------------------------------------
 def sharing_fraction(amp_left, amp_right):
     """f = A_left / (A_left + A_right): 1 under the left strip, 0 under the right one."""

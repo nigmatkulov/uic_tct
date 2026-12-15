@@ -59,6 +59,7 @@ trigger_slope = "POS"
 trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
 
 [scan]
+region_mm = { x = [156.0, 158.0], y = [112.0, 112.5] }   # CHECK: must cover ONLY the 3 strips read by ch2-ch4 (T6 line was 156-158)
 x_mm = [156.0, 158.0, 0.05]     # start, stop, step. EXAMPLE: across the strips (X, believed), +-1 mm around the reference
 y_mm = [112.0, 112.5, 0.25]     # EXAMPLE
 z_mm = 157.07                   # stage Z where T2 saw the ch4 pulse (2026-12-14). Not yet focused (focus scan pending)
