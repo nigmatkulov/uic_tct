@@ -58,6 +58,7 @@ def amplitude_maps(x, y, amp, channels):
     amp      : [point, channel] amplitude per point (mV), e.g. the mean of its waveforms
     channels : the scope channel of each column of ``amp`` (3 strips, e.g. [2, 3, 4])
     Points are put on the grid of the unique x and y values; missing points stay empty.
+    All four panels share one colour range (min to max of all strips), so colours compare directly.
     """
     import numpy as np
     xs, ys = np.unique(np.round(x, 4)), np.unique(np.round(y, 4))
@@ -70,9 +71,10 @@ def amplitude_maps(x, y, amp, channels):
 
     panels = [(f"ch{c}", amp[:, k]) for k, c in enumerate(channels)]
     panels.append((f"mean ch{channels[0]}-{channels[-1]}", np.nanmean(amp, axis=1)))
+    vmin, vmax = np.nanmin(amp), np.nanmax(amp)      # one colour range for all four panels
     fig, axes = plt.subplots(2, 2, figsize=size(2, 2))
     for ax, (name, values) in zip(axes.flat, panels):
-        m = ax.pcolormesh(xs, ys, grid(values), shading="nearest")
+        m = ax.pcolormesh(xs, ys, grid(values), shading="nearest", vmin=vmin, vmax=vmax)
         fig.colorbar(m, ax=ax, label="mean amplitude [mV]")
         ax.set(xlabel="x [mm]", ylabel="y [mm]", title=name)
     for ax in axes.flat[len(panels):]:
