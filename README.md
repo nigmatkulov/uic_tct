@@ -15,6 +15,10 @@ Hardware tests T1-T5 and T7 done on the lab PC, T6 in progress: see [docs/NEXT_S
 AC-LGAD strips, pitch 500 um (centre to centre), metal strip width 50 um, so a 450 um gap between strips.
 These numbers live in the analysis settings (`PITCH_UM`, `STRIP_WIDTH_UM`, `POSITION_AXIS` in A4), not in the DAQ code:
 change them there for another sensor.
+Strips 1 cm long, in 2 rows; the sensor is a bit over 2 cm long [Grigory]. It sits on a 16-channel readout board,
+the laser comes from the top through the focusing optics:
+
+![sensor on the readout board under the laser optics](docs/img/setup_sensor.jpg)
 
 ## Install (once per computer, in a virtual environment)
 
