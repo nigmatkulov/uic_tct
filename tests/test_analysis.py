@@ -60,3 +60,13 @@ def test_fit_focus_recovers_waist():
     s = focus_model(z, 3.2, 157.087, 0.16)
     p, e = fit_focus(z, s, np.full(z.size, 0.1))
     assert abs(p[1] - 157.087) < 0.005 and abs(p[0] - 3.2) < 0.1
+
+
+def test_crossing_finds_equal_sharing():
+    """crossing returns the point where two neighbouring strips are equal."""
+    import numpy as np
+    from laserdaq.analysis import crossing
+    u = np.arange(0.0, 0.5, 0.01)
+    left = np.clip(1 - (u - 0.1) / 0.3, 0, 1) * 20 + 3      # falls from 0.1 to 0.4
+    right = np.clip((u - 0.1) / 0.3, 0, 1) * 20 + 3
+    assert abs(crossing(u, left, right) - 0.25) < 1e-6

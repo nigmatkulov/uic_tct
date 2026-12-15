@@ -13,7 +13,7 @@ port = "/dev/serial/by-id/usb-FTDI_USB_Serial_Converter_FTEA2T8Y-if00-port0"
 serials = { x = 62803, y = 62802, z = 62801 }
 machine_limits_mm = { x = [0.0, 200.0], y = [0.0, 200.0], z = [0.0, 200.0] }
 # Valid ONLY for the sensor/holder installed during tct commissioning. CHECK for a new sensor.
-operational_limits_mm = { x = [139.0, 171.0], y = [105.0, 125.0], z = [0.0, 168.5] }
+operational_limits_mm = { x = [139.0, 171.0], y = [105.0, 125.0], z = [0.0, 162.0] }   # z max 162 (was 168.5 in tct): Grigory 2026-12-15, 165 is too close
 position_tolerance_mm = 0.005
 settle_s = { x = 0.1, y = 0.1, z = 0.25 }            # provisional in tct; checked in test T4
 maxspeed_mm_s = { x = 5.999866, y = 5.999866, z = 5.999866 }
