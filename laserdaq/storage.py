@@ -19,7 +19,8 @@ What this protects: a crash of the Python process loses at most the point being 
 What it does not: a power cut during a write may still damage the HDF5 file. Keep the
 data disk local, and copy the file before trying ``h5clear -s`` on a damaged file.
 
-A file that is being written is locked by HDF5: copy it before opening it elsewhere.
+A file that is being written is locked by HDF5: copy it before opening it elsewhere, or use
+``read_live`` (read-only, no locking; the online monitor 03b uses it).
 """
 
 import os
