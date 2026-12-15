@@ -174,7 +174,9 @@ def take_points(rig, writer, points, progress=True, stop_after=None):
             if progress:
                 done = i + 1 - first
                 left = (time.time() - t0) / done * (len(points) - i - 1)
-                print(f"\rpoint {i + 1}/{len(points)}  ~{left / 60:.1f} min left",
+                hv_text = (f"  HV {row['hv_vmon_v']:.1f} V  {row['hv_imon_ua']:.3f} uA"
+                           if rig.hv is not None else "")   # live HV monitor (no second program needed)
+                print(f"\rpoint {i + 1}/{len(points)}  ~{left / 60:.1f} min left{hv_text}   ",
                       end="", flush=True)
     except BaseException:
         # stop moving at once. HV is left as it is: the operator decides what to do with it.

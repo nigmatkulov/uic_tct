@@ -72,8 +72,10 @@ so the baseline is near 0 mV whatever the offset is.
 ## 5c. One program per instrument
 Only ONE program may talk to the HV supply (and to the scope) at a time. During a run do **not** use the tct
 notebook `05_CAEN_control_panel.ipynb` (not even "refresh status") or any other CAEN tool: the two programs
-steal each other's answers and the run stops with an HV read error (seen on 2026-12-14). Look at the HV on the
-supply's display instead, or between runs. Check who has the port open with
+steal each other's answers and the run stops with an HV read error (seen on 2026-12-14). The supply has no
+display: during a run the progress line of the run cell shows the HV it reads at every point
+(`HV <VMON> V <IMON> uA`), and every point stores VSET, VMON, IMON and STAT in the data file. Use the tct panel
+only between runs, and shut its kernel down before the next run. Check who has the port open with
 `fuser -v /dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00`.
 
 ## 6. The flags
