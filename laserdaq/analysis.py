@@ -75,15 +75,20 @@ def results_dir(run_path):
     return Path("output/analysis", *parts)
 
 
-def load_table(path, run_path=None):
+def load_table(path, run_path=None, cfd=None):
     """Read a feature table written by ``feature_table``.
 
     With ``run_path`` given, refuse a table that was made from another run file.
+    With ``cfd`` given, refuse a table made with another CFD fraction.
     """
     with h5py.File(path, "r") as f:
         if run_path is not None and Path(f.attrs["source_run"]) != Path(run_path):
             raise ValueError(f"{path} was made from {f.attrs['source_run']}, not {run_path}: "
                              "delete it or check RUN_FILE")
+        made_cfd = json.loads(f.attrs["settings"]).get("cfd")
+        if cfd is not None and made_cfd != cfd:
+            raise ValueError(f"{path} was made with CFD = {made_cfd}, not {cfd}: delete it "
+                             "so it is rebuilt with the new fraction")
         t = {k: f[k][()] for k in f if k != "points"}
         t["points"] = {k: f["points/" + k][()] for k in f["points"]}
         t["channels"] = list(f.attrs["channels"])

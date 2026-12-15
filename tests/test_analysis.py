@@ -83,3 +83,17 @@ def test_crossing_ignores_metal_shadow():
     right[(u > 0.12) & (u < 0.17)] = 3.0
     left[:12] = 25.0                                             # left strip maximum before its metal
     assert abs(crossing(u, left, right) - 0.30) < 0.01
+
+
+def test_load_table_refuses_other_cfd(tmp_path):
+    """A cached feature table made with CFD 0.5 must not be reused for CFD 0.3."""
+    import h5py, json, pytest
+    p = tmp_path / "f.h5"
+    with h5py.File(p, "w") as f:
+        f.attrs["source_run"] = "run.h5"
+        f.attrs["channels"] = [1]
+        f.attrs["settings"] = json.dumps({"cfd": 0.5})
+        f.create_group("points")
+    assert analysis.load_table(p, cfd=0.5)["settings"]["cfd"] == 0.5
+    with pytest.raises(ValueError, match="CFD"):
+        analysis.load_table(p, cfd=0.3)
