@@ -130,6 +130,18 @@ Then restart the kernel of every open notebook (Kernel -> Restart Kernel): a run
 `output/<date>/<run name>/<run name>.h5`, one HDF5 file per run (notebook 04: one file per HV value, with the voltage in the name).
 `output/` is ignored by git. Runs are never overwritten. See the student guide for the file layout.
 
+## Convert a run to ROOT (optional)
+The .h5 file is the master copy. For analysis in ROOT, convert it (no ROOT installation needed for the conversion):
+```bash
+pip install -e '.[root]'                                   # uproot + zstandard, once
+python -m laserdaq.to_root output/2026-12-15/xy_lab/xy_lab.h5 --features   # -> xy_lab.root next to it
+```
+Tree `Events`: one entry per waveform with `point`, `wf`, `kind`, positions, `t_s`, HV, `flags[4]`, `Time[200]` (ns),
+`Channel1..4[200]` (V) and `RawChannel1..4[200]` (codes); with `--features` also `amp_mv[4]`, `baseline_mv[4]`,
+`noise_mv[4]`, `t_peak_ns[4]` (strips only). Tree `Points`: one entry per point. `RunInfo/`: configs and settings as text.
+Layout follows the tct `Events` model, but with plain branches (no custom classes to compile). Example in ROOT:
+`Events->Draw("Channel4*1e3:Time", "point==10 && wf==0", "l")`.
+
 ## Safety rules (in the spirit of the laserdaq docstrings)
 * Stages: the code never homes; every target is checked against machine AND operational limits (valid only for the sensor/holder
   installed when they were measured, CHECK for a new one). Machine Z increases toward the sensor. On Ctrl-C or any error the stages are stopped.

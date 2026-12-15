@@ -13,6 +13,7 @@ dependencies = ["numpy>=2", "h5py>=3.12"]
 lab = ["pyvisa>=1.14", "pyvisa-py", "pyusb", "zaber-motion>=10,<11", "pyserial>=3.5"]
 notebook = ["jupyter", "matplotlib>=3.9", "scipy>=1.14", "mplhep>=1.4"]   # mplhep: CMS plot style
 dev = ["pytest>=8", "scipy>=1.14"]
+root = ["uproot>=5", "zstandard"]   # h5 -> ROOT converter (laserdaq/to_root.py); no ROOT installation needed
 
 [tool.setuptools]
 packages = ["laserdaq"]
