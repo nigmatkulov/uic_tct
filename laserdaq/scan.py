@@ -80,9 +80,17 @@ class Rig:
 
     def __init__(self, scope, stages, hv=None):
         self.scope, self.stages, self.hv = scope, stages, hv
+        self.closed = False
 
     def close(self):
-        """Close everything; one failure does not stop the others from closing."""
+        """Close everything; one failure does not stop the others from closing.
+
+        Safe to call twice: the second call does nothing (the connect cells
+        close an old rig that may already be closed).
+        """
+        if self.closed:
+            return
+        self.closed = True
         for thing in (self.scope, self.stages, self.hv):
             if thing is not None:
                 try:
