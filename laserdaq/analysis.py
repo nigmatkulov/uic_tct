@@ -196,22 +196,28 @@ def sharing_fraction(amp_left, amp_right):
         return amp_left / (amp_left + amp_right)
 
 
-def crossing(u, a_left, a_right, level=0.5):
+def crossing(u, a_left, a_right, level=0.5, min_total=0.5):
     """Position u where the sharing fraction A_left / (A_left + A_right) crosses ``level``.
 
-    Only the part between the maxima of the two strips is used (there f falls from ~1 to ~0);
-    the crossing is a straight-line interpolation between the two points around it. nan if none.
+    Only the part between the maxima of the two strips is used (there f falls from ~1 to ~0),
+    and only points where A_left + A_right is above ``min_total`` x its maximum: under a metal
+    strip both amplitudes are small and f is noise, which would give false crossings.
+    The crossing is a straight-line interpolation between the two points around it. nan if none.
     """
     u, a_left, a_right = (np.asarray(v, float) for v in (u, a_left, a_right))
     order = np.argsort(u)
     u, a_left, a_right = u[order], a_left[order], a_right[order]
     i, j = sorted((int(np.nanargmax(a_left)), int(np.nanargmax(a_right))))
-    f = sharing_fraction(a_left[i:j + 1], a_right[i:j + 1]) - level
+    total = a_left + a_right
+    keep = np.arange(i, j + 1)
+    keep = keep[total[keep] > min_total * np.nanmax(total[keep])]      # no metal shadow
+    u, a_left, a_right = u[keep], a_left[keep], a_right[keep]
+    f = sharing_fraction(a_left, a_right) - level
     k = np.flatnonzero((f[:-1] * f[1:] <= 0) & (f[:-1] != f[1:]))   # sign change (or exactly 0.5)
     if k.size == 0:
         return np.nan
-    k = k[0]
-    return u[i + k] + (u[i + k + 1] - u[i + k]) * f[k] / (f[k] - f[k + 1])
+    # noise can make f cross the level more than once close to it: take the mean of the crossings
+    return float(np.mean(u[k] + (u[k + 1] - u[k]) * f[k] / (f[k] - f[k + 1])))
 
 
 def calibrate_position(f, pos, degree=3):

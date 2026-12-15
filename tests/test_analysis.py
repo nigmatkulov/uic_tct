@@ -70,3 +70,16 @@ def test_crossing_finds_equal_sharing():
     left = np.clip(1 - (u - 0.1) / 0.3, 0, 1) * 20 + 3      # falls from 0.1 to 0.4
     right = np.clip((u - 0.1) / 0.3, 0, 1) * 20 + 3
     assert abs(crossing(u, left, right) - 0.25) < 1e-6
+
+
+def test_crossing_ignores_metal_shadow():
+    """A metal strip (both amplitudes low) between the maxima must not give a crossing."""
+    import numpy as np
+    from laserdaq.analysis import crossing
+    u = np.arange(0.0, 0.6, 0.01)
+    left = np.clip(1 - (u - 0.1) / 0.4, 0, 1) * 20 + 3
+    right = np.clip((u - 0.1) / 0.4, 0, 1) * 20 + 3
+    left[(u > 0.12) & (u < 0.17)] = 3.0                          # metal of the left strip: no light
+    right[(u > 0.12) & (u < 0.17)] = 3.0
+    left[:12] = 25.0                                             # left strip maximum before its metal
+    assert abs(crossing(u, left, right) - 0.30) < 0.01
