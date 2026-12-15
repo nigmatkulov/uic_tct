@@ -97,3 +97,13 @@ def test_load_table_refuses_other_cfd(tmp_path):
     assert analysis.load_table(p, cfd=0.5)["settings"]["cfd"] == 0.5
     with pytest.raises(ValueError, match="CFD"):
         analysis.load_table(p, cfd=0.3)
+
+
+def test_phase_table_removes_a_one_sample_jump():
+    """dt jumps by 0.5 ns for phases 0.65-0.9 (as Ch3 in A5 1c): the table removes it."""
+    rng = np.random.default_rng(3)
+    phase = rng.uniform(0, 1, 20000)
+    d = rng.normal(0, 0.05, phase.size) - 0.5 * ((phase > 0.65) & (phase < 0.9))
+    edges, table = analysis.phase_table(phase[::2], d[::2], n_bins=20)
+    corrected = d[1::2] - analysis.phase_lookup(phase[1::2], edges, table)
+    assert np.std(d[1::2]) > 0.15 and np.std(corrected) < 0.07

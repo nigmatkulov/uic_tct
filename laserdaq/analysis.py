@@ -119,6 +119,46 @@ def load_table(path, run_path=None, cfd=None, timing=None):
     return t
 
 
+# -- sampling phase -----------------------------------------------------------------
+def sync_phase(t_sync_ns, run_path, sync_channel=1):
+    """Where the sync (Ch1) crossing falls between two samples: 0 .. 1 (fraction of a sample).
+
+    t_sync_ns : [point, waveform] CFD/threshold time of the sync channel (ns, scope time axis)
+    The time axis of each point comes from its preamble (time of sample 0 and sample spacing).
+    """
+    run = read_run(run_path, load_codes=False)
+    k = list(run["attrs"]["channels"]).index(sync_channel)
+    pre = run["preamble"][:, k]                                       # [point, 10]
+    dt = 1e9 * pre[:, 4]
+    t0 = np.array([1e9 * time_axis(p, 1)[0] for p in pre])
+    return ((np.asarray(t_sync_ns) - t0[:, None]) / dt[:, None]) % 1.0
+
+
+def phase_table(phase, d, n_bins=20, min_n=20):
+    """Median of d in ``n_bins`` equal bins of the phase (0..1): a correction table.
+
+    Review 2026-12-15 / A5 1c: strip - Ch1 jumps by about one sample depending on the phase of
+    the Ch1 edge (each channel at its own phase). d should be per-point centred (no position
+    effect). Bins with fewer than ``min_n`` values get the overall median.
+    Returns (edges [n_bins + 1], table [n_bins]).
+    """
+    phase, d = np.ravel(phase), np.ravel(d)
+    ok = np.isfinite(phase) & np.isfinite(d)
+    phase, d = phase[ok], d[ok]
+    edges = np.linspace(0, 1, n_bins + 1)
+    b = np.clip(np.digitize(phase, edges[1:-1]), 0, n_bins - 1)
+    table = np.array([np.median(d[b == i]) if (b == i).sum() >= min_n else np.nan for i in range(n_bins)])
+    table[~np.isfinite(table)] = np.median(d) if d.size else 0.0
+    return edges, table
+
+
+def phase_lookup(phase, edges, table):
+    """Correction for every phase value (same shape as phase); NaN phase -> 0."""
+    phase = np.asarray(phase, float)
+    b = np.clip(np.digitize(np.nan_to_num(phase), edges[1:-1]), 0, len(table) - 1)
+    return np.where(np.isfinite(phase), table[b], 0.0)
+
+
 # -- statistics -------------------------------------------------------------------
 def core_sigma(x, n_sigma=2.0, iterations=10):
     """Robust width: repeat (mean, std) using only values within +-n_sigma of the mean.
