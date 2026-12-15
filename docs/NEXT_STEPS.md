@@ -11,6 +11,7 @@
   the spot sigma is a few um. A0 on the old 10 um line could not fit it (too few points on the edges).
 * A0 (2026-12-15): strip centres ch2 155.710, ch3 156.200, ch4 156.700 mm; scan region x 155.45-156.95 mm (in
   xy_lab.toml); ch4 metal centre 156.704 mm; spot sigma 3.4 +- 0.1 um at z 157.07.
+* Backlash (T4, 2026-12-15): 0.6 +- 0.2 um without overshoot, 0.0 +- 0.2 um with 0.05 mm: overshoot kept.
 
 ## Facts collected (Grigory)
 * Sensor: pitch 500 um, metal strip width 50 um; laser from the top, the metal blocks the light.
@@ -20,10 +21,12 @@
   panel during a run; the run's progress line shows VMON and IMON.
 
 ## Next, in this order
-1. **Backlash check** (about 5 min): `notebooks/tests/T4_small_run.ipynb` with `USE_FAKE = False`,
-   `RUN_FILE = "configs/runs/xy_lab.toml"`, `RUN_BACKLASH = True`, `STOP_AFTER = None`. The edge settings
-   (left edge of the ch4 metal, x 156.655-156.700 step 2 um) are already filled in. Decides `approach_overshoot_mm`.
-2. **Focus scan** (notebook 02) across the ch4 metal dip at several Z: best Z, then XY maps (notebook 03) at that Z.
+1. **Z range for the focus scan** (Grigory): safe Z range and the direction toward the sensor. Then fix `z_mm` in
+   `configs/runs/focus_lab.toml` (now a proposal: 156.57-157.57 step 0.1, marked CHECK).
+2. **Focus scan** (about 40 min): `notebooks/02_focus_scan.ipynb`, `USE_FAKE = False`,
+   `RUN_FILE = "configs/runs/focus_lab.toml"`, `PLOT_CHANNEL = 4`. Then `A3_focus.ipynb` with the run file,
+   `MAKE_FAKE_DATA = False`, `STRIP = 4`, `PROFILE_AXIS = "x"`, `MODEL = "dip"`.
+3. **XY map** (notebook 03) at the focus Z.
 
 ## Before starting
 * Mac: `cd ~/work/epic/laser && git push`. Lab PC: `cd ~/work/uic_tct && git checkout -- notebooks && git pull`.
