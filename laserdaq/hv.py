@@ -45,15 +45,33 @@ class HV:
     def __init__(self, cfg, port=None):
         self.cfg = cfg
         self.ch = int(cfg["channel"])
-        if port is None:
-            import serial
-            port = serial.Serial(cfg["port"], baudrate=9600, bytesize=8, parity="N",
-                                 stopbits=1, timeout=cfg.get("timeout_s", 2.0))
-        self.port = port
+        self.port = port if port is not None else self._open()
         self.port.reset_input_buffer()   # drop anything left from an earlier session
         name = self._ask("$CMD:MON,PAR:BDNAME")
         if name != cfg["board_name"]:
             raise RuntimeError(f"HV board name {name!r} != {cfg['board_name']!r}")
+
+    def _open(self):
+        """Open the CAEN port EXCLUSIVELY: if another program (or another notebook kernel)
+        already has it open, this fails at once with a clear error instead of the two
+        programs stealing each other's answers."""
+        import serial
+        try:
+            return serial.Serial(self.cfg["port"], baudrate=9600, bytesize=8, parity="N", stopbits=1,
+                                 timeout=self.cfg.get("timeout_s", 2.0), exclusive=True)
+        except serial.SerialException as error:
+            raise RuntimeError(f"cannot open the HV port {self.cfg['port']} ({error}). Is it open in another "
+                               "notebook or program? Check with: fuser -v " + self.cfg["port"]) from error
+
+    def _reopen(self):
+        """Close and open the port again after a port error (only the real port, not a test port)."""
+        if not hasattr(self.port, "port"):   # test port: nothing to reopen
+            return
+        try:
+            self.port.close()
+        except Exception:
+            pass
+        self.port = self._open()
 
     def _ask(self, command, tries=3):
         """Send one MON command and return its value (text). Retries a garbled answer.
@@ -65,13 +83,18 @@ class HV:
         """
         bad = []
         for _ in range(tries):
-            self.port.reset_input_buffer()
-            self.port.write((command + "\r\n").encode("ascii"))
             line = ""
-            for _ in range(32):  # skip stray lines until the #CMD answer
-                line = self.port.readline().decode("ascii", "replace")
-                if not line or line.startswith("#CMD:"):
-                    break
+            try:
+                self.port.reset_input_buffer()
+                self.port.write((command + "\r\n").encode("ascii"))
+                for _ in range(32):  # skip stray lines until the #CMD answer
+                    line = self.port.readline().decode("ascii", "replace")
+                    if not line or line.startswith("#CMD:"):
+                        break
+            except OSError as error:   # serial.SerialException is an OSError: port hiccup
+                bad.append(f"port error: {error}")
+                self._reopen()
+                continue
             if line.startswith("#CMD:ERR"):
                 raise RuntimeError(f"HV supply refused {command}: {line.strip()}")
             if line.startswith("#CMD:OK") and line.endswith("\r\n") and parse_value(line.strip()):

@@ -181,6 +181,8 @@ class FakeHVPort:
     def readline(self):
         if self.garbled:                       # tests: answers that a real port can give
             self.reply, out = "", self.garbled.pop(0)
+            if isinstance(out, Exception):
+                raise out
             return out.encode()
         out, self.reply = self.reply.encode(), b""
         return out

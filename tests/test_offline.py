@@ -80,6 +80,8 @@ def test_hv_retries_garbled_answer_but_not_err(cfg):
     rig.hv.port.garbled = ["", "", ""]                          # no answer at all
     with pytest.raises(RuntimeError, match="no valid answer"):
         rig.hv.read()
+    rig.hv.port.garbled = [OSError("device reports readiness to read but returned no data")]
+    assert rig.hv.read()["vmon_v"] == 150.0                     # port hiccup: retried
     rig.hv.port.garbled = ["#CMD:ERR,VAL:PAR\r\n"]            # a real refusal: no retry
     with pytest.raises(RuntimeError, match="refused"):
         rig.hv.read()
