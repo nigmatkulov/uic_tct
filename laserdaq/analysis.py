@@ -173,6 +173,22 @@ def fit_dip(u, y, width, y_err=None):
     return p, np.sqrt(np.diag(cov))
 
 
+def focus_model(z, sigma0, z0, z_r):
+    """Spot size of a focused beam: sigma0 at the focus z0, growing by sqrt(2) at z0 +- z_r."""
+    return sigma0 * np.sqrt(1 + ((z - z0) / z_r) ** 2)
+
+
+def fit_focus(z, sigma, sigma_err=None):
+    """Fit ``focus_model`` to sigma(Z). Returns (params, errors) with params = sigma0, z0, z_r."""
+    z, sigma = np.asarray(z, float), np.asarray(sigma, float)
+    k = int(np.argmin(sigma))
+    start = [sigma[k], z[k], (z.max() - z.min()) / 4]
+    p, cov = curve_fit(focus_model, z, sigma, p0=start, sigma=sigma_err,
+                       absolute_sigma=sigma_err is not None)
+    p[2] = abs(p[2])
+    return p, np.sqrt(np.diag(cov))
+
+
 # -- A4/A5: sharing and position ----------------------------------------------------
 def sharing_fraction(amp_left, amp_right):
     """f = A_left / (A_left + A_right): 1 under the left strip, 0 under the right one."""

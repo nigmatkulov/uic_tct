@@ -50,3 +50,13 @@ def test_results_dir_keeps_date_folder():
     assert a != b
     assert str(b) == "output/analysis/2026-12-15-fine/T6_edge_scan"
     assert str(results_dir("output/fake/line_fake.h5")) == "output/analysis/fake/line_fake"
+
+
+def test_fit_focus_recovers_waist():
+    """fit_focus finds the focus between the Z steps."""
+    import numpy as np
+    from laserdaq.analysis import fit_focus, focus_model
+    z = np.arange(156.57, 157.58, 0.1)
+    s = focus_model(z, 3.2, 157.087, 0.16)
+    p, e = fit_focus(z, s, np.full(z.size, 0.1))
+    assert abs(p[1] - 157.087) < 0.005 and abs(p[0] - 3.2) < 0.1

@@ -12,6 +12,9 @@
 * A0 (2026-12-15): strip centres ch2 155.710, ch3 156.200, ch4 156.700 mm; scan region x 155.45-156.95 mm (in
   xy_lab.toml); ch4 metal centre 156.704 mm; spot sigma 3.4 +- 0.1 um at z 157.07.
 * Backlash (T4, 2026-12-15): 0.6 +- 0.2 um without overshoot, 0.0 +- 0.2 um with 0.05 mm: overshoot kept.
+* Focus (2026-12-15): Z = 157.07 confirmed, spot sigma 3.2 um; fit Z0 = 157.087 +- 0.002 mm, zR = 0.16 mm. The spot moves
+  -15.7 um in x per mm of Z. Note: zR = 0.16 mm is longer than a perfect Gaussian beam at 1054 nm with sigma 3.2 um
+  (0.12 mm): check the laser wavelength (open item).
 
 ## Facts collected (Grigory)
 * Sensor: pitch 500 um, metal strip width 50 um; laser from the top, the metal blocks the light.
@@ -21,12 +24,8 @@
   panel during a run; the run's progress line shows VMON and IMON.
 
 ## Next, in this order
-1. **Z range for the focus scan** (Grigory): safe Z range and the direction toward the sensor. Then fix `z_mm` in
-   `configs/runs/focus_lab.toml` (now a proposal: 156.57-157.57 step 0.1, marked CHECK).
-2. **Focus scan** (about 40 min): `notebooks/02_focus_scan.ipynb`, `USE_FAKE = False`,
-   `RUN_FILE = "configs/runs/focus_lab.toml"`, `PLOT_CHANNEL = 4`. Then `A3_focus.ipynb` with the run file,
-   `MAKE_FAKE_DATA = False`, `STRIP = 4`, `PROFILE_AXIS = "x"`, `MODEL = "dip"`.
-3. **XY map** (notebook 03) at the focus Z.
+1. **XY map** (notebook 03) at z = 157.07 with `configs/runs/xy_lab.toml`: step and y range to agree with Grigory.
+2. Open: laser wavelength (1054 nm, CHECK); drift pass/fail limits.
 
 ## Before starting
 * Mac: `cd ~/work/epic/laser && git push`. Lab PC: `cd ~/work/uic_tct && git checkout -- notebooks && git pull`.
