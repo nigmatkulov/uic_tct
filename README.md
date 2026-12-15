@@ -7,13 +7,9 @@ and a CAEN DT5519EN HV supply. Paths in the notebooks are relative to this folde
 Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan](docs/ANALYSIS_PLAN.md),
 [student guide](docs/STUDENT_GUIDE.md), [test log](docs/test_log.md).
 
-## Status (2026-12-14)
-* Built: package, run files, acquisition notebooks 00-04, test notebooks T2-T6, analysis notebooks A1-A6.
-  Everything runs on fake instruments; `python -m pytest -q` gives 19 passed (also checked on macOS, Python 3.13).
-* **Not yet tested on the real instruments.** Next: on the DAQ PC run T1 to T7 from the [test plan](docs/TEST_PLAN.md)
-  in order and fill in the [test log](docs/test_log.md). Only after T7 passes start real runs (focus scan, then XY scans).
-* Still open: `approach_overshoot_mm` (decided by T4), laser wavelength 1054 nm (to confirm),
-  the stage axis across the strips (believed X), drift pass/fail limits.
+## Status (2026-12-15)
+Hardware tests T1-T5 and T7 done on the lab PC, T6 in progress: see [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md)
+(where we stopped and what to run next) and the [test log](docs/test_log.md).
 
 ## Sensor under test
 AC-LGAD strips, pitch 500 um (centre to centre), metal strip width 50 um, so a 450 um gap between strips.
