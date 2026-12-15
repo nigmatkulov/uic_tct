@@ -26,12 +26,12 @@
 ## Next, in this order
 1. **XY map** (about 45 min, 1061 points): `notebooks/03_xy_scan.ipynb` with `USE_FAKE = False`,
    `RUN_FILE = "configs/runs/xy_lab.toml"`, `PLOT_CHANNEL = 4`, `TIME_PER_POINT_S = 2.4`.
-   Grid: x 155.45-156.95 step 10 um, 7 rows y 112.00-112.48 step 0.08, z 157.07, reference every 2 rows.
+   Grid: x 155.45-156.95 step 10 um, 7 rows y 112.10-112.40 step 0.05, z 157.07, reference every 2 rows.
 2. **A4** on the printed file: `RUN_FILE = "<file>"`, `MAKE_FAKE_DATA = False`, `POSITION_AXIS = "x"`,
    `LEFT_STRIP, RIGHT_STRIP = 3, 4`, `GAP_MM = (156.25, 156.65)` (between the ch3 and ch4 metal),
    `OTHER_RANGE_MM = (111.9, 112.6)`. Gives the 2 x 2 maps, the strip tilt and the position resolution in the ch3-ch4 gap.
    A2 (quality, drift from the reference visits) on the same file.
-3. Open: safe y range of the strips (widen the map for a better tilt), laser wavelength (1054 nm, CHECK), drift limits.
+3. Open: laser wavelength (1054 nm, CHECK), drift limits.
 
 ## Before starting
 * Mac: `cd ~/work/epic/laser && git push`. Lab PC: `cd ~/work/uic_tct && git checkout -- notebooks && git pull`.

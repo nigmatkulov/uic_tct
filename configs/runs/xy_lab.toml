@@ -64,8 +64,8 @@ region_mm = { x = [155.45, 156.95], y = [112.0, 112.5] }
 # outer edges 155.460-156.950 mm, rounded to the 10 um step of that line. y range: EXAMPLE (only y = 112.25 measured).
 # ch4 metal centre 156.704 mm, spot sigma 3.4 +- 0.1 um at z 157.07 (A0 on the 2 um line 156.60-156.80).
 x_mm = [155.45, 156.95, 0.01]   # start, stop, step: the 3 read-out strips at 10 um (151 columns)
-y_mm = [112.0, 112.48, 0.08]    # 7 rows for the strip tilt (Grigory: 5-7 rows). Range: only 112.0-112.5 seen on the strips (T4).
-                                # Widen (and region_mm y) when Grigory gives the safe y range: a longer lever arm measures the tilt better
+y_mm = [112.10, 112.40, 0.05]   # 7 rows, 50 um apart, around y 112.25 (Grigory 2026-12-15: 50 um steps along y are enough).
+                                # Strips 1 cm long, 2 rows of strips, sensor a bit over 2 cm [Grigory]
 z_mm = 157.07                   # focus (focus scan 2026-12-15: sigma 3.2 um; fit Z0 157.087 +- 0.002)
 reference_xy_mm = [156.45, 112.25] # midway between the ch3 and ch4 centres (A0, 2026-12-15)
 reference_every_rows = 2        # about every 12 min (2.4 s per point)
