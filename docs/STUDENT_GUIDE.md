@@ -1,5 +1,7 @@
 # Student guide: laser TCT data taking
 
+For the order of the measurements on a new sensor, see `docs/MEASUREMENT_GUIDE.md`.
+
 ## 1. The setup in words
 A pulsed laser (NKT PILAS, firing at 1 kHz now) shines on an AC-LGAD strip sensor. A small part of the laser light goes to the
 oscilloscope as a **sync** signal on channel 1; it is the trigger. The strips are read out on channels 2, 3 and 4 (direct cable, no amplifier);

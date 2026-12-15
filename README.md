@@ -8,8 +8,9 @@ Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan]
 [student guide](docs/STUDENT_GUIDE.md), [test log](docs/test_log.md).
 
 ## Status (2026-12-15)
-Hardware tests T1-T5 and T7 done on the lab PC, T6 in progress: see [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md)
-(where we stopped and what to run next) and the [test log](docs/test_log.md).
+Hardware tests T1-T7 PASS, strip map and scan region (A0), focus scan (Z 157.07, spot sigma 3.2 um) and backlash done;
+first XY map running. See [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) (where we stopped and what to run next), the
+[test log](docs/test_log.md) and the [measurement guide](docs/MEASUREMENT_GUIDE.md).
 
 ## Sensor under test
 AC-LGAD strips, pitch 500 um (centre to centre), metal strip width 50 um, so a 450 um gap between strips.
@@ -98,13 +99,17 @@ and check that you are in `dialout` (`id`). Fedora also needs the libusb package
 python -m pytest -q
 ```
 
+## Measuring a new sensor
+Step-by-step guide (mount, find the strips and the scan region, focus, backlash, XY map): `docs/MEASUREMENT_GUIDE.md`.
+
 ## Notebooks (run them in this order)
 | Notebook | What it does | Run file |
 |---|---|---|
 | `notebooks/00_hardware_check.ipynb` | Reads scope settings, `*OPT?`, stage positions and HV status of the REAL instruments. Nothing moves, no HV change. | none |
 | `notebooks/01_pedestal.ipynb` | Optional (not needed now): run with no light on the sensor. Noise is taken from the pre-pulse window of every waveform instead. | `configs/runs/pedestal_example.toml` |
-| `notebooks/02_focus_scan.ipynb` | Profile across a strip edge at several Z. | `configs/runs/focus_example.toml` |
-| `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points. | `configs/runs/xy_example.toml` |
+| `notebooks/02_focus_scan.ipynb` | Line across a metal strip at several Z. | `configs/runs/focus_lab.toml` (lab sensor) |
+| `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points; live 2 x 2 amplitude maps. | `configs/runs/xy_lab.toml` (lab sensor) |
+| `notebooks/03b_monitor.ipynb` | Read-only online monitor of a running scan (maps, reference point). | none |
 | `notebooks/04_bias_scan.ipynb` | One XY scan per HV value (up-down order). | `configs/runs/bias_example.toml` |
 
 Notebooks 01-04 start with `USE_FAKE = True`: they run on fake instruments, so you can practise anywhere.
@@ -117,7 +122,8 @@ Analysis (see the analysis plan): `notebooks/analysis/A0_line_profile.ipynb` (st
 from the metal dip of a line scan), then `A1_feature_table.ipynb` (always first for the others) to `A6_bias_scan.ipynb`.
 
 **Only three strips are read (scope ch2-ch4).** Every run file has `[scan] region_mm`; the stages refuse any point
-outside it, before the first move. Get the region from A0 (outer edges of the outer read-out strips). Each makes its own fake data when `MAKE_FAKE_DATA = True`.
+outside it, before the first move. Get the region from A0 (outer edges of the outer read-out strips).
+The analysis notebooks make their own fake data when `MAKE_FAKE_DATA = True`.
 
 ## Update the code (lab PC)
 ```bash
