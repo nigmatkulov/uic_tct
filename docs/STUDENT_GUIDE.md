@@ -69,6 +69,13 @@ plotting.show()                                             # adds the labels (t
 The y axis of a waveform plot is the real input voltage: the scope offset only moves the trace on the screen,
 so the baseline is near 0 mV whatever the offset is.
 
+## 5c. One program per instrument
+Only ONE program may talk to the HV supply (and to the scope) at a time. During a run do **not** use the tct
+notebook `05_CAEN_control_panel.ipynb` (not even "refresh status") or any other CAEN tool: the two programs
+steal each other's answers and the run stops with an HV read error (seen on 2026-12-14). Look at the HV on the
+supply's display instead, or between runs. Check who has the port open with
+`fuser -v /dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00`.
+
 ## 6. The flags
 Per waveform and channel (`r["flags"]`, a sum of bits):
 
