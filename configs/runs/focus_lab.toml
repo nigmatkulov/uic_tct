@@ -64,6 +64,7 @@ region_mm = { x = [155.45, 156.95], y = [112.0, 112.5] }   # the 3 read-out stri
 profile_axis = "x"              # across the ch4 metal strip
 profile_mm = [156.62, 156.79, 0.002]   # ch4 metal 156.679-156.729 mm (A0) with about 60 um margin each side; 2 um step
 fixed_mm = 112.25               # y of the T6 lines
-# CHECK with Grigory: safe Z range and direction toward the sensor. Spot sigma 3.4 um at 157.07 (A0, not focused yet).
-# Proposal (calculation, not a measurement): Rayleigh range about 0.14 mm for sigma 3.4 um at 1054 nm -> +-0.5 mm in 0.1 mm steps.
+# Z = 157.07 is Grigory's earlier focus estimate (largest slope near the strip dip versus Z). Safe up to 162 mm,
+# 165 mm at most (too close) [Grigory 2026-12-15]. Spot sigma 3.4 um at 157.07 (A0).
+# Range: +-0.5 mm around 157.07 in 0.1 mm steps (Rayleigh range about 0.14 mm for sigma 3.4 um at 1054 nm, a calculation).
 z_mm = [156.57, 156.67, 156.77, 156.87, 156.97, 157.07, 157.17, 157.27, 157.37, 157.47, 157.57]
