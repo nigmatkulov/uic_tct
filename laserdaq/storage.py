@@ -122,3 +122,20 @@ def read_run(path, load_codes=True):
         if load_codes:
             run["codes"] = f["codes"][:n]
     return run
+
+
+def read_live(path, start=0):
+    """Read the points committed since ``start`` from a run that may still be RUNNING.
+
+    For the online monitor only. The file is opened read-only and without HDF5 file locking
+    (the writer holds the lock), so the running acquisition is not touched. While the
+    writer is busy a read can fail: the monitor then simply tries again at the next refresh.
+    Returns a dict like ``read_run`` for points start .. n_committed - 1.
+    """
+    with h5py.File(path, "r", locking=False) as f:
+        n = int(f.attrs["n_committed"])
+        run = {"attrs": dict(f.attrs), "n_points": n, "start": start}
+        run["points"] = {k: f["points/" + k][start:n] for k in f["points"]}
+        run["preamble"] = f["preamble"][start:n]
+        run["codes"] = f["codes"][start:n]
+    return run

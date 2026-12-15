@@ -148,12 +148,14 @@ def start_run(rig, run_path, lab_file, run_file, resume=False):
     return writer, run_cfg
 
 
-def take_points(rig, writer, points, progress=True, stop_after=None):
+def take_points(rig, writer, points, progress=True, stop_after=None, on_point=None):
     """Measure every point not yet in the file. Safe to call again after a crash.
 
     On Ctrl-C or any error the stages are stopped and the error is shown; points
     already written stay in the file.
     ``stop_after`` (test T7 only): behave as if Ctrl-C was pressed after this many new points.
+    ``on_point(i, row, codes, preamble)``: called after every stored point (live plots). An error
+    in it is printed and does not stop the run.
     """
     n_wf = int(writer.f.attrs["n_wf"])   # waveforms per point, fixed when the file was made
     first = writer.n_committed
@@ -183,6 +185,11 @@ def take_points(rig, writer, points, progress=True, stop_after=None):
             previous = codes[-1]
             row["t_end_s"] = time.time()
             writer.append(codes, preamble, wf_time, flags, row)
+            if on_point is not None:
+                try:
+                    on_point(i, row, codes, preamble)
+                except Exception as error:            # a plotting problem must not stop the scan
+                    print(f"\non_point failed at point {i + 1}: {error}")
             if stop_after is not None and i + 1 - first >= stop_after and i + 1 < len(points):
                 raise KeyboardInterrupt(f"planned stop after {stop_after} points (test T7)")
             if progress:
