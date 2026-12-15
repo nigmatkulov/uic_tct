@@ -115,6 +115,13 @@ from the metal dip of a line scan), then `A1_feature_table.ipynb` (always first 
 **Only three strips are read (scope ch2-ch4).** Every run file has `[scan] region_mm`; the stages refuse any point
 outside it, before the first move. Get the region from A0 (outer edges of the outer read-out strips). Each makes its own fake data when `MAKE_FAKE_DATA = True`.
 
+## Update the code (lab PC)
+```bash
+cd ~/work/uic_tct && git checkout -- notebooks && git pull
+```
+Then restart the kernel of every open notebook (Kernel -> Restart Kernel): a running kernel keeps the old
+`laserdaq` code (error like `module 'laserdaq.analysis' has no attribute ...`).
+
 ## Where the data go
 `output/<date>/<run name>/<run name>.h5`, one HDF5 file per run (notebook 04: one file per HV value, with the voltage in the name).
 `output/` is ignored by git. Runs are never overwritten. See the student guide for the file layout.
