@@ -20,3 +20,4 @@ Template rows first; filled rows below each template.
 | T6 range and spot | | | | (a) lowest/highest code per strip, max abs signal (mV); (b) edge position, spot sigma +- error (um) | decides XY step in gaps |
 | T7 abort and resume | | | | n_points after resume vs planned; duplicate points (none expected) | done during T4 |
 | T7 abort and resume | 2026-12-14 | Grigory | NOT DONE | the run finished before the interrupt; re-running the connect cell gave USBError Resource busy (old connection still open) | Fixed: connect cells close the old rig first; T4 now stops by itself after STOP_AFTER points (same path as Ctrl-C). Repeat |
+| T7 abort and resume | 2026-12-15 | Grigory | PASS | DATE 2026-12-14-T7b: planned stop after 4 points (Ctrl-C path), resume finished 11/11, no duplicate or missing point, times increase; no HV retries printed. T4 checks on the same run all PASS (reference ch4 9.65 +- 0.30 vs 9.39 +- 0.19 mV) | |
