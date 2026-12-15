@@ -118,6 +118,8 @@ All values marked `EXAMPLE` or `CHECK` in the run files are placeholders: replac
 Copy a run file and edit the copy for each measurement.
 
 Hardware tests (see the test plan): T1 is notebook 00, then `notebooks/tests/T2_...` to `T6_...`; T7 (abort and resume) is done during the T4 run.
+`notebooks/tests/T8_trigger_phase.ipynb` checks whether the scope gives the trigger position inside a sample (XORigin; review 2026-12-15).
+Timing options of all analysis notebooks: `TIMING` in the settings cell (CFD level from `amp_fit`, optional upsampling, fixed Ch1 threshold); each choice gets its own feature file.
 Analysis (see the analysis plan): `notebooks/analysis/A0_line_profile.ipynb` (strip map, scan region and spot size
 from the metal dip of a line scan), then `A1_feature_table.ipynb` (always first for the others) to `A6_bias_scan.ipynb`;
 `A7_results.ipynb` makes the plots for presenting an XY scan (leading/subleading amplitudes, times and resolution vs position and amplitude; PNGs in the results folder).

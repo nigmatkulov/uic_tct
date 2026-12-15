@@ -17,14 +17,30 @@ from .storage import read_run
 
 
 # -- A1: feature table -----------------------------------------------------------
-def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5):
+DEFAULT_TIMING = {"cfd_level": "amp", "upsample": 1, "sync_level_mv": None}   # the original method
+
+
+def features_path(out_dir, cfd=0.5, timing=None):
+    """File name of the feature table: features.h5 for the original method, otherwise a name that
+    contains the options, so tables made with different timing settings live side by side."""
+    t = {**DEFAULT_TIMING, **(timing or {})}
+    if cfd == 0.5 and t == DEFAULT_TIMING:
+        return Path(out_dir) / "features.h5"
+    sync = "frac" if t["sync_level_mv"] is None else f"{t['sync_level_mv']:g}mV"
+    return Path(out_dir) / f"features_cfd{cfd:g}_{t['cfd_level']}_up{t['upsample']}_sync{sync}.h5"
+
+
+def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5, timing=None):
     """Compute pulse features for every waveform of a run and save them to ``out_path``.
 
     strip_windows : dict(baseline_ns=(a, b), signal_ns=(c, d)) for the strips (negative pulses)
     sync_windows  : same for channel 1 (laser sync, positive edge); None = skip channel 1
     Returns a dict {feature: array [point, waveform, channel]} plus "points" and "channels".
     One point at a time is converted, so long runs do not fill the memory.
+    timing : dict, see DEFAULT_TIMING: cfd_level ("amp" or "amp_fit"), upsample (1 = none),
+             sync_level_mv (fixed threshold for channel 1 in mV; None = cfd fraction)
     """
+    timing = {**DEFAULT_TIMING, **(timing or {})}
     run = read_run(run_path, load_codes=False)
     channels = list(run["attrs"]["channels"])
     table = {}
@@ -38,8 +54,12 @@ def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5)
                     per_ch.append(None)
                     continue
                 w, pol = (sync_windows, +1) if ch == 1 else (strip_windows, -1)
+                fixed = timing["sync_level_mv"] if ch == 1 else None
                 per_ch.append(features.pulse_features(v[:, i], t_ns, w["baseline_ns"],
-                                                      w["signal_ns"], polarity=pol, cfd=cfd))
+                                                      w["signal_ns"], polarity=pol, cfd=cfd,
+                                                      cfd_level=timing["cfd_level"],
+                                                      upsample=timing["upsample"],
+                                                      fixed_level_mv=fixed))
             keys = next(x for x in per_ch if x is not None).keys()
             n_wf = v.shape[0]
             for k in keys:
@@ -56,7 +76,7 @@ def feature_table(run_path, out_path, strip_windows, sync_windows=None, cfd=0.5)
         out.attrs["source_run"] = str(run_path)
         out.attrs["channels"] = channels
         out.attrs["settings"] = json.dumps({"strip": strip_windows, "sync": sync_windows,
-                                            "cfd": cfd})
+                                            "cfd": cfd, "timing": timing})
     table["points"], table["channels"] = run["points"], channels
     return table
 
@@ -75,7 +95,7 @@ def results_dir(run_path):
     return Path("output/analysis", *parts)
 
 
-def load_table(path, run_path=None, cfd=None):
+def load_table(path, run_path=None, cfd=None, timing=None):
     """Read a feature table written by ``feature_table``.
 
     With ``run_path`` given, refuse a table that was made from another run file.
@@ -89,6 +109,9 @@ def load_table(path, run_path=None, cfd=None):
         if cfd is not None and made_cfd != cfd:
             raise ValueError(f"{path} was made with CFD = {made_cfd}, not {cfd}: delete it "
                              "so it is rebuilt with the new fraction")
+        made_timing = {**DEFAULT_TIMING, **json.loads(f.attrs["settings"]).get("timing", {})}
+        if timing is not None and made_timing != {**DEFAULT_TIMING, **timing}:
+            raise ValueError(f"{path} was made with timing {made_timing}, not {timing}: delete it")
         t = {k: f[k][()] for k in f if k != "points"}
         t["points"] = {k: f["points/" + k][()] for k in f["points"]}
         t["channels"] = list(f.attrs["channels"])

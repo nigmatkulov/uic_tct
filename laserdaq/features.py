@@ -16,7 +16,14 @@ Definitions (windows are given in ns, never as a fraction of the record):
     t_peak     time of the largest sample
     t_cfd      time where the rising edge crosses ``cfd`` x amp, found by walking
                BACKWARD from the peak (forward search can pick up an earlier noise spike),
-               with straight-line interpolation between the two samples around the crossing
+               with straight-line interpolation between the two samples around the crossing.
+               Options (review 2026-12-15: at 0.5 ns sampling the pulse edge has only 2-3 samples,
+               so the plain method depends on where the samples fall):
+               cfd_level="amp_fit"  level = cfd x amp_fit (parabola peak) instead of the largest sample
+               upsample=N           search the crossing on a band-limited (polyphase FIR, sin(x)/x-like)
+                                    copy of the waveform with N x finer samples
+               fixed_level_mv=L     a fixed threshold L (mV) instead of a fraction (laser sync: its
+                                    overshoot changes the "amplitude" but not the edge)
     slope      dV/dt at the CFD crossing (mV/ns); expected jitter = noise / slope
     rise       10% -> 90% rise time, both crossings found backward from the peak
     area       integral of the pulse over ``signal_ns`` (mV ns); charge = area / 50 Ohm
@@ -52,7 +59,28 @@ def _crossing_before_peak(v, ipk, level, start):
     return np.where(found, i + frac, np.nan), np.where(found, v1 - v0, np.nan)
 
 
-def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_half=2):
+def _upsampled_crossing(w, ipk, level, s0, s1, up):
+    """Fractional sample index (original grid) of the crossing of ``level``, searched on an
+    ``up`` x upsampled copy of w (scipy.signal.resample_poly: low-pass FIR, no time shift).
+
+    Only the region s0 - 8 .. s1 + 8 is upsampled (enough for the filter); the search starts
+    from the upsampled peak near ``ipk`` and walks backward, as on the original grid.
+    """
+    from scipy.signal import resample_poly
+    lo, hi = max(s0 - 8, 0), min(s1 + 8, w.shape[1])
+    seg = np.nan_to_num(w[:, lo:hi])
+    wu = resample_poly(seg, up, 1, axis=1)                   # sample k <-> original index lo + k/up
+    a, b = (ipk - lo - 1) * up, (ipk - lo + 1) * up + 1       # the true peak is within +-1 sample
+    rows = np.arange(w.shape[0])
+    k = np.arange(wu.shape[1])
+    win = (k[None, :] >= np.clip(a, 0, None)[:, None]) & (k[None, :] < b[:, None])
+    kpk = np.argmax(np.where(win, wu, -np.inf), axis=1)
+    i_u, _ = _crossing_before_peak(wu, kpk, level, max(s0 - lo, 0) * up)
+    return lo + i_u / up
+
+
+def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_half=2,
+                   cfd_level="amp", upsample=1, fixed_level_mv=None):
     """Return a dict of feature arrays, each with shape v.shape[:-1].
 
     v           voltages [..., n_samples] in V (NaN allowed for holes)
@@ -62,6 +90,9 @@ def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_ha
     polarity    -1 for negative pulses (our strips), +1 for positive (laser sync)
     cfd         constant fraction for the timing (0.5 = 50%)
     fit_half    the parabola uses the peak sample +- fit_half samples
+    cfd_level   "amp" (largest sample, default) or "amp_fit": amplitude used for the CFD level
+    upsample    1 = plain linear interpolation; N > 1 = find the crossing on an N x upsampled copy
+    fixed_level_mv  if given: fixed threshold in mV for t_cfd (cfd and cfd_level are then unused)
     """
     shape = v.shape[:-1]
     w = polarity * np.asarray(v, dtype=float).reshape(-1, v.shape[-1]) * 1e3  # mV, positive
@@ -87,12 +118,19 @@ def pulse_features(v, t_ns, baseline_ns, signal_ns, polarity=-1, cfd=0.5, fit_ha
         good = (a < 0) & (np.abs(top) <= fit_half) & ~edge
         amp_fit = np.where(good, c - b * b / (4 * a), amp)
 
-    i_cfd, step = _crossing_before_peak(w, ipk, cfd * amp, s0)
+    if fixed_level_mv is not None:
+        level = np.full(amp.shape, float(fixed_level_mv))
+    else:
+        level = cfd * (amp_fit if cfd_level == "amp_fit" else amp)
+    i_cfd, step = _crossing_before_peak(w, ipk, level, s0)
+    t_cfd = t_ns[0] + i_cfd * dt
+    if upsample > 1:
+        t_cfd = _upsampled_crossing(w, ipk, level, s0, s1, int(upsample)) * dt + t_ns[0]
     i10, _ = _crossing_before_peak(w, ipk, 0.1 * amp, s0)
     i90, _ = _crossing_before_peak(w, ipk, 0.9 * amp, s0)
     out = {"baseline_mv": polarity * base, "noise_mv": noise, "amp_mv": amp,
            "amp_fit_mv": amp_fit, "t_peak_ns": t_ns[ipk],
-           "t_cfd_ns": t_ns[0] + i_cfd * dt, "slope_mv_ns": step / dt,
+           "t_cfd_ns": t_cfd, "slope_mv_ns": step / dt,
            "rise_ns": (i90 - i10) * dt,
            "area_mv_ns": np.sum(w[:, s0:s1], axis=1) * dt}  # NaN if a hole is inside
     out["charge_fc"] = out["area_mv_ns"] / 50.0 * 1e3  # 1 mV*ns / 1 Ohm = 1 pC = 1000 fC
