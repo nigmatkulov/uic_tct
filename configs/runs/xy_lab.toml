@@ -59,9 +59,11 @@ trigger_slope = "POS"
 trigger_level = 1.0             # V on the laser sync (lab PC, 2026-12-14)
 
 [scan]
-region_mm = { x = [156.0, 158.0], y = [112.0, 112.5] }   # CHECK: must cover ONLY the 3 strips read by ch2-ch4 (T6 line was 156-158)
-x_mm = [156.0, 158.0, 0.05]     # start, stop, step. EXAMPLE: across the strips (X, believed), +-1 mm around the reference
+region_mm = { x = [155.40, 157.00], y = [112.0, 112.5] }
+# ch4 metal at x = 156.70 (T6). ch2, ch3 are at lower x (Grigory 2026-12-15): expected centres 155.70, 156.20, 156.70 mm
+# (pitch 500 um), so the 3 strips span about 155.45-156.95 mm. CHECK and tighten with A0 on a line across all three.
+x_mm = [155.45, 156.95, 0.05]   # start, stop, step. EXAMPLE: across the 3 read-out strips (X)
 y_mm = [112.0, 112.5, 0.25]     # EXAMPLE
 z_mm = 157.07                   # stage Z where T2 saw the ch4 pulse (2026-12-14). Not yet focused (focus scan pending)
-reference_xy_mm = [157.0, 112.25]  # stage XY where T2 saw the ch4 pulse (2026-12-14)
+reference_xy_mm = [156.45, 112.25] # gap between ch3 and ch4 (expected), inside the region. CHECK with A0
 reference_every_rows = 5
