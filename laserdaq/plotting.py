@@ -38,8 +38,11 @@ def label(ax, right=None):
                        loc=0, fontsize=16, ax=ax)
 
 
-def show(fig=None):
-    """Label every panel of the figure (colour bars skipped), tight layout, show."""
+def show(fig=None, save=None):
+    """Label every panel of the figure (colour bars skipped), tight layout, show.
+
+    save: optional file name (e.g. "out/plot.png" or ".pdf"); the labelled figure is also written there.
+    """
     fig = fig or plt.gcf()
     for ax in fig.axes:
         if ax.get_label() == "<colorbar>" or not ax.get_visible() or not ax.axison:
@@ -48,6 +51,8 @@ def show(fig=None):
         ax.set_title("")
         label(ax, title)
     fig.tight_layout()
+    if save:
+        fig.savefig(save, dpi=150)
     plt.show()
 
 
