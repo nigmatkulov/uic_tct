@@ -10,6 +10,7 @@ All logic and all checks are in hv_control.HVControl; this file only draws and c
 
 import threading
 import time
+from pathlib import Path
 
 import ipywidgets as w
 from IPython.display import display
@@ -191,6 +192,9 @@ def plot_record(path="output/hv_log/hv.sqlite3", channels=(0,), hours=2.0):
     import matplotlib.pyplot as plt
     from . import plotting
     from .hv_control import read_record
+    if not Path(path).exists():
+        print(f"No HV record {path} yet: press Connect in the panel, it starts recording.")
+        return
     plotting.use_style()
     t0 = time.time() - 3600.0 * hours if hours else None
     fig, ax = plt.subplots(1, 2, figsize=plotting.size(1, 2))

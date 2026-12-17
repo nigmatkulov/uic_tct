@@ -69,5 +69,14 @@ def test_record_sqlite(hv):
     assert read_record(hv.record_path, channel=3, t1_s=t0)["time_s"].size == 0
 
 
+def test_no_record_yet(tmp_path, capsys):
+    from laserdaq.hv_control import read_record
+    from laserdaq.hv_panel import plot_record
+    with pytest.raises(FileNotFoundError):
+        read_record(tmp_path / "hv.sqlite3")
+    plot_record(tmp_path / "hv.sqlite3")                  # Run All before Connect: a note, no error
+    assert "press Connect" in capsys.readouterr().out
+
+
 def test_stat_text():
     assert stat_text(0) == "OFF" and stat_text(0x3) == "ON, RAMP UP" and "TRIP" in stat_text(0x80)

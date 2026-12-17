@@ -240,6 +240,8 @@ def read_record(path="output/hv_log/hv.sqlite3", channel=0, t0_s=None, t1_s=None
         query, args = query + " AND time_s >= ?", args + [float(t0_s)]
     if t1_s is not None:
         query, args = query + " AND time_s <= ?", args + [float(t1_s)]
+    if not Path(path).exists():
+        raise FileNotFoundError(f"no HV record {path} yet: it is made when the panel connects")
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)    # read only
     rows = np.array(db.execute(query + " ORDER BY time_s", args).fetchall(), float).reshape(-1, 4)
     db.close()
