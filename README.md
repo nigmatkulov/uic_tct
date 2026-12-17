@@ -5,12 +5,14 @@ for AC-LGAD strip sensors with a pulsed NKT PILAS laser, an Agilent MSO7104B sco
 and a CAEN DT5519EN HV supply. Paths in the notebooks are relative to this folder.
 
 Documents: [plan](docs/PLAN.md), [test plan](docs/TEST_PLAN.md), [analysis plan](docs/ANALYSIS_PLAN.md),
-[student guide](docs/STUDENT_GUIDE.md), [test log](docs/test_log.md).
+[student guide (step by step, with figures)](docs/STUDENT_GUIDE.md), [measurement guide](docs/MEASUREMENT_GUIDE.md),
+[test log](docs/test_log.md), [next steps](docs/NEXT_STEPS.md), [review 2026-12-15](docs/REVIEW_2026-12-15_blind_spots.md).
 
-## Status (2026-12-15)
-Hardware tests T1-T7 PASS, strip map and scan region (A0), focus scan (Z 157.07, spot sigma 3.2 um) and backlash done;
-first XY map running. See [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md) (where we stopped and what to run next), the
-[test log](docs/test_log.md) and the [measurement guide](docs/MEASUREMENT_GUIDE.md).
+## Status (2026-12-17)
+Hardware tests T1-T8 done, strip map, focus (Z 157.07, spot sigma 3.2 um) and backlash done. Timing runs use the
+NORMal scope transfer mode (T8). XY scan in NORMal analysed: position resolution 30.6 um, time resolution
+t1 85.7 ps and tx 69.8 ps (A7, slide-9 method). **New students: start with the [student guide](docs/STUDENT_GUIDE.md).**
+Where we stopped and what is next: [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md).
 
 ## Sensor under test
 AC-LGAD strips, pitch 500 um (centre to centre), metal strip width 50 um, so a 450 um gap between strips.
@@ -100,7 +102,8 @@ python -m pytest -q
 ```
 
 ## Measuring a new sensor
-Step-by-step guide (mount, find the strips and the scan region, focus, backlash, XY map): `docs/MEASUREMENT_GUIDE.md`.
+First steps for a new sensor (mount, find the strips and the scan region, focus, backlash): `docs/MEASUREMENT_GUIDE.md`.
+XY scan and analysis step by step, with the settings to type and the plots you should see: `docs/STUDENT_GUIDE.md`.
 
 ## Notebooks (run them in this order)
 | Notebook | What it does | Run file |
@@ -108,7 +111,7 @@ Step-by-step guide (mount, find the strips and the scan region, focus, backlash,
 | `notebooks/00_hardware_check.ipynb` | Reads scope settings, `*OPT?`, stage positions and HV status of the REAL instruments. Nothing moves, no HV change. | none |
 | `notebooks/01_pedestal.ipynb` | Optional (not needed now): run with no light on the sensor. Noise is taken from the pre-pulse window of every waveform instead. | `configs/runs/pedestal_example.toml` |
 | `notebooks/02_focus_scan.ipynb` | Line across a metal strip at several Z. | `configs/runs/focus_lab.toml` (lab sensor) |
-| `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points; live 2 x 2 amplitude maps. | `configs/runs/xy_lab.toml` (lab sensor) |
+| `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points; live 2 x 2 amplitude maps. | `configs/runs/xy_lab_normal.toml` (lab sensor, NORMal transfer for timing); `xy_lab.toml` = RAW |
 | `notebooks/03b_monitor.ipynb` | Read-only online monitor of a running scan (maps, reference point). | none |
 | `notebooks/04_bias_scan.ipynb` | One XY scan per HV value (up-down order). | `configs/runs/bias_example.toml` |
 
@@ -145,8 +148,8 @@ The .h5 file is the master copy. For analysis in ROOT, convert it (no ROOT insta
 pip install -e '.[root]'                                   # uproot + zstandard, once
 python -m laserdaq.to_root output/2026-12-15/xy_lab/xy_lab.h5 --features   # -> xy_lab.root next to it
 ```
-Tree `Events`: one entry per waveform with `point`, `wf`, `kind`, positions, `t_s`, HV, `flags[4]`, `Time[200]` (ns),
-`Channel1..4[200]` (V) and `RawChannel1..4[200]` (codes); with `--features` also `amp_mv[4]`, `baseline_mv[4]`,
+Tree `Events`: one entry per waveform with `point`, `wf`, `kind`, positions, `t_s`, HV, `flags[4]`, `Time[n]` (ns; n = 200 in RAW, 1000 in NORMal),
+`Channel1..4[n]` (V) and `RawChannel1..4[n]` (codes); with `--features` also `amp_mv[4]`, `baseline_mv[4]`,
 `noise_mv[4]`, `t_peak_ns[4]` (strips only). Tree `Points`: one entry per point. `RunInfo/`: configs and settings as text.
 Layout follows the tct `Events` model, but with plain branches (no custom classes to compile). Example in ROOT:
 `Events->Draw("Channel4*1e3:Time", "point==10 && wf==0", "l")`.

@@ -3,6 +3,7 @@
 Step by step, in the order we did it on 2026-12-14/15 (AC-LGAD, pitch 500 um, metal 50 um, ch2-ch4 read out).
 The numbers in *italics* are the values found for that sensor: use them as an example, not as settings.
 Results of every step go into `docs/test_log.md`. Lines marked **TO FILL** need an answer from Grigory.
+The step-by-step walk-through with figures, from the XY scan to the result plots, is `docs/STUDENT_GUIDE.md`.
 
 Before each session: on the lab PC `cd ~/work/uic_tct && git checkout -- notebooks && git pull`, then restart the kernel of
 every open notebook (a running kernel keeps the old code). Only one program per instrument: close every other kernel that
@@ -64,18 +65,25 @@ the run file.
 in the notebook: the left edge of the ch4 metal). *0.6 +- 0.2 um without overshoot, 0.0 with 0.05 mm: keep
 `approach_overshoot_mm = 0.05`.*
 
+## 5b. Scope transfer mode (once per setup)
+
+`notebooks/tests/T8_trigger_phase.ipynb` (`USE_FAKE = False`, `MOVE_TO_MM = (156.45, 112.25, 157.07)`, `STRIPS = (3, 4)`)
+compares RAW (200 samples, 0.5 ns) and NORMal (1000 points, 0.1 ns). *RAW: strip - Ch1 jumps by one sample with the phase
+of the Ch1 edge; NORMal: Ch1 vs trigger 20 ps, one peak per strip.* Decided: NORMal for timing runs
+(`configs/runs/xy_lab_normal.toml`). Details and plots: student guide, Step 3.
+
 ## 6. XY scan
 
-1. Grid in `xy_lab.toml`: x over the region (*155.45-156.95 step 0.01*), y rows (*7 rows, 112.10-112.40 step 0.05*, enough
-   to measure the strip tilt), z = focus, reference every 2 rows (*1061 points, about 45 min at 2.4 s per point*).
-2. `notebooks/03_xy_scan.ipynb`: `USE_FAKE = False`, `RUN_FILE = "configs/runs/xy_lab.toml"`, `PLOT_CHANNEL = 4`,
-   `TIME_PER_POINT_S = 2.4`. The 2 x 2 amplitude maps (ch2, ch3, ch4, mean; one colour range) are redrawn every
+1. Grid in `xy_lab_normal.toml` (as `xy_lab.toml`, but NORMal transfer): x over the region (*155.45-156.95 step 0.01*), y rows (*7 rows, 112.10-112.40 step 0.05*, enough
+   to measure the strip tilt), z = focus, reference every 2 rows (*1062 points, about 45 min at 2.5 s per point*).
+2. `notebooks/03_xy_scan.ipynb`: `USE_FAKE = False`, `RUN_FILE = "configs/runs/xy_lab_normal.toml"`, `PLOT_CHANNEL = 4`,
+   `TIME_PER_POINT_S = 2.5`. The 2 x 2 amplitude maps (ch2, ch3, ch4, mean; one colour range) are redrawn every
    `LIVE_EVERY` points. A run started with older code can be watched with `notebooks/03b_monitor.ipynb` (read-only).
    If the run stops: `RESUME = True` and run again.
-3. Analysis: `analysis/A4_xy_maps_and_position.ipynb` (`POSITION_AXIS = "x"`, `LEFT_STRIP, RIGHT_STRIP = 3, 4`,
-   `GAP_MM = (156.25, 156.65)` inside the gap between the metal strips, `OTHER_RANGE_MM` around the y rows): maps, strip
-   tilt from the equal-sharing line in each gap, position resolution. `analysis/A2_quality.ipynb`: drift of the reference
-   point.
+3. Analysis, in this order (full settings blocks and the expected plots: student guide, Steps 5-9):
+   `A2_quality` (windows, noise, HV, drift), `A4_xy_maps_and_position` (`LEFT_STRIP, RIGHT_STRIP = 3, 4`,
+   `GAP_MM = (156.23, 156.67)`, `OTHER_RANGE_MM = (112.0, 112.5)`: maps, tilt, position resolution), `A5_timing`
+   (`STRIP_A, STRIP_B = 3, 4`), `A7_results` (result plots, time resolution with the slide-9 method).
 4. Optional: `python -m laserdaq.to_root <file>.h5 --features` for analysis in ROOT (README).
 
 ## Checklist of what each step decides
@@ -87,4 +95,5 @@ in the notebook: the left edge of the ch4 metal). *0.6 +- 0.2 um without oversho
 | 3b | strip centres, scan region | `region_mm`, `reference_xy_mm`, `x_mm` |
 | 4 | focus Z, spot size | `z_mm` of `xy_lab.toml` |
 | 5 | stage overshoot | `approach_overshoot_mm` in `lab.toml` |
-| 6 | maps, tilt, resolution | `output/analysis/...`, `docs/test_log.md` |
+| 5b | scope transfer mode | `[scope] points_mode`, `points` |
+| 6 | maps, tilt, position and time resolution | `output/analysis/...`, `docs/test_log.md` |
