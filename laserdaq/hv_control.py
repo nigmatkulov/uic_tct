@@ -33,12 +33,14 @@ STAT_NAMES = {0x1: "ON", 0x2: "RAMP UP", 0x4: "RAMP DOWN", 0x8: "OVC", 0x10: "OV
 # Ranges from the manual's specification table, DT5519E column (p. 15).
 RAMP_RANGE_V_S = (1.0, 100.0)     # "Ramp Up/Down 1-100 V/s, 1 V/s step"
 
-# The four parameters the operator may set, with the text format of the value (manual p. 17-18),
-# in the order of writing (as tct): current limit, ramps, voltage LAST.
-# Trip, power-down mode and current range are only read (they stay as configured).
-SET_FORMAT = {"ISET": "{:.2f}", "RUP": "{:.0f}", "RDW": "{:.0f}", "VSET": "{:.2f}"}
+# The parameters the operator may set, with the text format of the value (manual p. 17-18),
+# in the order of writing (as tct): current range, current limit, ramps, voltage LAST.
+# Trip and power-down mode are only read (they stay as configured).
+SET_FORMAT = {"IMRANGE": "{}", "ISET": "{:.2f}", "RUP": "{:.0f}", "RDW": "{:.0f}", "VSET": "{:.2f}"}
 SET_ORDER = tuple(SET_FORMAT)
-SHOW_ONLY = ("TRIP", "PDWN", "IMRANGE", "POL")
+NUMBERS = ("ISET", "RUP", "RDW", "VSET")
+RANGES = ("LOW", "HIGH")          # IMON range (manual p. 8): DT5519E LOW = 300 uA full scale, 1 nA; HIGH = 3 mA, 10 nA
+SHOW_ONLY = ("TRIP", "PDWN", "POL")
 
 
 def stat_text(stat):
@@ -91,20 +93,26 @@ class HVControl(HV):
 
     def settings(self, ch):
         """All settable values of one channel as read back from the supply (numbers or text)."""
-        out = {par: float(self.mon_ch(ch, par)) for par in SET_ORDER}
+        out = {par: float(self.mon_ch(ch, par)) for par in NUMBERS}
+        out["IMRANGE"] = self.mon_ch(ch, "IMRANGE").upper()
         out.update({par: self.mon_ch(ch, par) for par in SHOW_ONLY})
         return out
 
     # --- writing ------------------------------------------------------------------------
-    def check_value(self, ch, par, value):
-        """Return the problem with a new value as text, or '' if it is allowed."""
+    def check_value(self, ch, par, value, imrange=None):
+        """Return the problem with a new value as text, or '' if it is allowed.
+
+        ``imrange`` = the current-monitor range that will be in use ("LOW"/"HIGH"; None = read it)."""
+        if par == "IMRANGE":
+            return "" if value in RANGES else f"IMRANGE must be one of {RANGES}"
         r, value = self.ranges[ch], float(value)
         if par == "VSET":
             top = min(self.max_vset_v, r["VMAX"])
             return "" if max(r["VMIN"], 0.0) <= value <= top else \
                 f"VSET {value} V outside {max(r['VMIN'], 0.0)}-{top} V (operator limit {self.max_vset_v} V)"
         if par == "ISET":   # the ISET maximum depends on the current-monitor range (LOW: IMAXL, HIGH: IMAXH)
-            imax = r["IMAXL"] if self.mon_ch(ch, "IMRANGE").upper().startswith("LOW") else r["IMAXH"]
+            imrange = imrange or self.mon_ch(ch, "IMRANGE").upper()
+            imax = r["IMAXL"] if imrange.startswith("LOW") else r["IMAXH"]
             top = min(self.max_iset_ua, imax)
             return "" if r["IMIN"] <= value <= top else \
                 f"ISET {value} uA outside {r['IMIN']}-{top} uA (operator limit {self.max_iset_ua} uA)"
@@ -132,20 +140,25 @@ class HVControl(HV):
     def apply(self, ch, new):
         """Write the changed settings of channel ``ch`` and read each one back.
 
-        ``new`` = {parameter: value}, e.g. {"VSET": 185.0, "RUP": 5}; parameters VSET, ISET, RUP, RDW. All values are checked
+        ``new`` = {parameter: value}, e.g. {"VSET": 185.0, "RUP": 5}; parameters IMRANGE, ISET, RUP, RDW, VSET. All values are checked
         first; if one is not allowed nothing is written. Returns a list of messages.
         """
-        problems = [p for par, v in new.items() if (p := self.check_value(ch, par, v))]
-        problems += [f"{par} cannot be set here" for par in new if par not in SET_FORMAT]
+        old = self.settings(ch)
+        final = {**old, **new}                          # the settings after this Apply
+        problems = [f"{par} cannot be set here" for par in new if par not in SET_FORMAT]
+        problems += [p for par, v in new.items() if par in SET_FORMAT and
+                     (p := self.check_value(ch, par, v, imrange=final["IMRANGE"]))]
+        if "ISET" not in new and (p := self.check_value(ch, "ISET", final["ISET"], imrange=final["IMRANGE"])):
+            problems.append(p + " in the new range: lower ISET too")
         if problems:
             return ["NOT written: " + "; ".join(problems)]
-        msgs, old = [], self.settings(ch)
+        msgs = []
         for par in SET_ORDER:                           # current limit first, voltage last
             if par not in new or new[par] == old[par]:
                 continue
             ok = self._set(ch, par, new[par])
             back = self.mon_ch(ch, par)
-            same = abs(float(back) - float(new[par])) < 0.01
+            same = back.upper() == new[par] if par == "IMRANGE" else abs(float(back) - float(new[par])) < 0.01
             msgs.append(f"ch{ch} {par}: {old[par]} -> {new[par]} (read back {back})"
                         + ("" if ok and same else "  <-- CHECK: not confirmed"))
         return msgs or [f"ch{ch}: nothing changed"]

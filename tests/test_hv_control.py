@@ -37,6 +37,16 @@ def test_apply_writes_changes_voltage_last_and_reads_back(hv):
     assert hv.log_path.read_text().count("$CMD:SET") == 3
 
 
+def test_current_range(hv):
+    hv.max_iset_ua = 2000.0                                                      # operator limit above LOW full scale
+    assert hv.apply(2, {"IMRANGE": "HIGH"})[0].endswith("(read back HIGH)")
+    assert hv.apply(2, {"ISET": 1000.0})[0].startswith("ch2 ISET")              # allowed in HIGH (IMAXH 3100)
+    assert "lower ISET too" in hv.apply(2, {"IMRANGE": "LOW"})[0]               # 1000 uA does not fit LOW
+    assert hv.apply(2, {"IMRANGE": "LOW", "ISET": 300.0})[-1].startswith("ch2 ISET")
+    sets = [c for c in hv.port.sent if c.startswith("$CMD:SET")]
+    assert sets[-2:] == ["$CMD:SET,CH:2,PAR:IMRANGE,VAL:LOW", "$CMD:SET,CH:2,PAR:ISET,VAL:300.00"]   # range first
+
+
 def test_on_refused_with_alarm_and_off(hv):
     hv.apply(0, {"VSET": 100.0})
     hv.port.alarm = 0x80

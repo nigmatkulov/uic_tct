@@ -2,8 +2,8 @@
 
 `notebooks/05_hv_panel.ipynb` is a small panel for the **operator** of the 4-channel CAEN DT5519EN
 (negative polarity, 500 V / 3 mA per channel). It reads all four channels and lets you set the voltage,
-the current limit and the ramp rates, and switch channels ON and OFF. Nothing else: trip time,
-power-down mode and current-monitor range are shown but not changed, and group commands, EEPROM
+the current limit, the ramp rates and the current-monitor range, and switch channels ON and OFF.
+Nothing else: trip time and power-down mode are shown but not changed, and group commands, EEPROM
 and firmware are not offered. Source: CAEN DT55xxE manual rev. 15, section 5 (commands) and the tct
 commissioning notes (`../tct/docs/caen_dt55xxe.md`).
 
@@ -17,6 +17,20 @@ The data-taking notebooks never change the HV. They only read it at every point.
   channel before you switch it on.
 * `MAX_VSET_V` in the settings cell is the highest VSET the panel accepts. It is an EXAMPLE (200 V):
   set it to the safe maximum of the sensor under test.
+
+## Current-monitor range: LOW or HIGH
+The supply measures IMON in one of two ranges (manual p. 8, DT5519E):
+
+| Range | IMON full scale | IMON resolution |
+|---|---|---|
+| LOW | 300 uA | 1 nA |
+| HIGH | 3 mA | 10 nA |
+
+In LOW an overcurrent is reported above the LOW full scale. **Use LOW** (decided 2026-12-17): the
+sensor draws about 1 uA, so LOW measures it 10 times finer; tct also used LOW. ISET must fit the range:
+the panel refuses LOW with an ISET above the LOW maximum (lower ISET in the same Apply).
+tct once saw the supply change LOW to HIGH by itself after a settings write: check the range in the
+settings line after every Apply.
 
 ## One program at a time
 The USB port (`/dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00`, now `/dev/ttyACM0`)
@@ -36,9 +50,11 @@ they are. Who has the port open: `fuser -v /dev/ttyACM0`.
    * the status box: grey OFF, orange RAMP UP/DOWN, green ON, red for an alarm (OVC, TRIP, ...);
    * VMON and IMON, refreshed every `POLL_S` seconds;
    * a line with the values stored in the supply (VSET, ISET, ramps, trip, power-down, current range, polarity);
-   * four edit boxes, filled with the values read at Connect.
-3. **Change a value**: type the new VSET, ISET, ramp up or ramp down, then press **Apply** of that
-   channel. Only the changed values are written: current limit and ramps first, voltage last. Each one is
+   * edit boxes for VSET, ISET, ramp up, ramp down and the current range (LOW/HIGH), filled with the
+     values read at Connect.
+3. **Change a value**: type the new VSET, ISET, ramp up or ramp down, or choose the range, then press
+   **Apply** of that channel. Only the changed values are written: range, current limit and ramps first,
+   voltage last. Each one is
    read back and printed in the message area (`VSET: 150.0 -> 185.0 (read back 185.00)`). A value
    outside the limits is refused and **nothing** is written (`NOT written: ...`). If the channel is ON,
    a new VSET ramps the output at the ramp rate.

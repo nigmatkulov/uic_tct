@@ -2,8 +2,8 @@
 
 Used by notebooks/05_hv_panel.ipynb. One column per channel:
   monitor (VMON, IMON, status, refreshed every ``poll_s``), read-back settings,
-  four edit boxes (VSET, ISET, ramp up, ramp down) + Apply, ON (needs the 'arm' tick) and OFF.
-Deliberately small: no trip/power-down/range editing, no group commands, no EEPROM or firmware.
+  edit boxes (VSET, ISET, ramp up, ramp down, current range LOW/HIGH) + Apply, ON (needs the 'arm' tick) and OFF.
+Deliberately small: no trip/power-down editing, no group commands, no EEPROM or firmware.
 Top row: Connect, Disconnect (frees the port for a run), Clear alarm (needs 'arm'), ALL OFF.
 All logic and all checks are in hv_control.HVControl; this file only draws and calls it.
 """
@@ -15,10 +15,10 @@ import ipywidgets as w
 from IPython.display import display
 
 from .hv import STAT_BAD
-from .hv_control import stat_text
+from .hv_control import RANGES, stat_text
 
-# Only the four values an operator changes. Trip, power-down mode and current range are shown,
-# not edited (they stay as configured).
+# The values an operator changes (plus the current range, a LOW/HIGH menu below). Trip and
+# power-down mode are shown, not edited (they stay as configured).
 EDIT = {"VSET": ("VSET [V]", 1.0), "ISET": ("ISET [uA]", 1.0), "RUP": ("Ramp up [V/s]", 1.0),
         "RDW": ("Ramp down [V/s]", 1.0)}
 STYLE = {"description_width": "110px"}
@@ -65,6 +65,8 @@ class Panel:
              "edit": {par: w.FloatText(description=text, step=step, style=STYLE, layout=w.Layout(width="230px"))
                       for par, (text, step) in EDIT.items()},
              "arm": w.Checkbox(description="arm ON", indent=False, layout=w.Layout(width="80px"))}
+        c["edit"]["IMRANGE"] = w.Dropdown(options=RANGES, description="I range", style=STYLE,
+                                          layout=w.Layout(width="230px"))   # LOW: 1 nA steps up to 300 uA
         apply, on, off = w.Button(description="Apply"), w.Button(description="ON", button_style="success"), \
             w.Button(description="OFF", button_style="warning")
         apply.on_click(lambda _: self._do(lambda: self._apply(ch)))
