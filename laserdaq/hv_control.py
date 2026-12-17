@@ -103,8 +103,9 @@ class HVControl(HV):
             top = min(self.max_vset_v, r["VMAX"])
             return "" if max(r["VMIN"], 0.0) <= value <= top else \
                 f"VSET {value} V outside {max(r['VMIN'], 0.0)}-{top} V (operator limit {self.max_vset_v} V)"
-        if par == "ISET":
-            top = min(self.max_iset_ua, r["IMAXH"])
+        if par == "ISET":   # the ISET maximum depends on the current-monitor range (LOW: IMAXL, HIGH: IMAXH)
+            imax = r["IMAXL"] if self.mon_ch(ch, "IMRANGE").upper().startswith("LOW") else r["IMAXH"]
+            top = min(self.max_iset_ua, imax)
             return "" if r["IMIN"] <= value <= top else \
                 f"ISET {value} uA outside {r['IMIN']}-{top} uA (operator limit {self.max_iset_ua} uA)"
         if par in ("RUP", "RDW"):
