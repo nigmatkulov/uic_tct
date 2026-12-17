@@ -67,8 +67,22 @@ they are. Who has the port open: `fuser -v /dev/ttyACM0`.
    too high? cable?). Then tick `arm` next to **Clear alarm**, press it, and switch ON again.
 7. **Before a run**: press **Disconnect** (or run the last cell).
 
-Every SET command and the supply's answer, and VMON/IMON of all channels once a minute, are written to
-`output/hv_log/<date>.log` (plain text).
+## What is written to disk (`output/hv_log/`)
+* `<date>.log` (text): every SET command and the supply's answer, Connect and Disconnect.
+* `hv.sqlite3` (one file for all days, SQLite3, part of Python): table `hv`, one row per channel and
+  reading with `time_s` (Unix time), `channel`, `vmon_v`, `imon_ua`, `stat`. A reading every
+  `RECORD_EVERY_S` seconds (10 s) and at once when a status changes (ON, ramp, trip).
+  Plot it with the last cell of the notebook (`plot_record`).
+* **Link to a run**: the points of a run store `t_start_s` and `t_end_s` in the same Unix time, so
+  ```python
+  from laserdaq import storage
+  from laserdaq.hv_control import read_record
+  r = storage.read_run(RUN_FILE, load_codes=False)
+  hv = read_record("output/hv_log/hv.sqlite3", channel=0,
+                   t0_s=r["points"]["t_start_s"][0], t1_s=r["points"]["t_end_s"][-1])
+  ```
+  gives VMON and IMON from the panel in that time range. The panel must be disconnected during a run,
+  so the record has a gap there; the run file itself stores VSET, VMON, IMON and STAT at every point.
 
 ## First check on the real supply (once, after installing)
 1. Update and install: `cd ~/work/uic_tct && git checkout -- notebooks && git pull`, then

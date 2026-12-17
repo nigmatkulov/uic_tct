@@ -58,5 +58,16 @@ def test_on_refused_with_alarm_and_off(hv):
     assert not hv.monitor(0)["stat"] & 0x1
 
 
+def test_record_sqlite(hv):
+    import time
+    from laserdaq.hv_control import read_record
+    t0 = time.time() - 1
+    hv.record({c: hv.monitor(c) for c in hv.channels})
+    hv.record({c: hv.monitor(c) for c in hv.channels})
+    r = read_record(hv.record_path, channel=3, t0_s=t0)
+    assert r["vmon_v"].shape == (2,) and r["stat"].dtype.kind == "i"
+    assert read_record(hv.record_path, channel=3, t1_s=t0)["time_s"].size == 0
+
+
 def test_stat_text():
     assert stat_text(0) == "OFF" and stat_text(0x3) == "ON, RAMP UP" and "TRIP" in stat_text(0x80)

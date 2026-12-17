@@ -17,11 +17,22 @@ Safety (what this code checks before it writes):
 * Ramp up/down 1-100 V/s: DT5519E column of the manual's specification table.
 * ON only when the board has no alarm and the channel has no alarm bit.
 * Every SET is read back and compared; every SET and its answer go into a log file.
+
+Outputs (folder ``log_dir``, one set per day):
+* ``<date>.log``    text: every SET command and the supply's answer, connect/disconnect;
+* ``hv.sqlite3`` (one file for all days): table ``hv`` with one row per channel and reading,
+  columns time_s (Unix time), channel, vmon_v, imon_ua, stat; written by the panel every
+  ``record_every_s`` and at once when a status changes. ``read_record`` returns the readings of a
+  time range, e.g. of a run (its points store t_start_s / t_end_s in the same Unix time).
 """
 
 import datetime
+import sqlite3
 import threading
+import time
 from pathlib import Path
+
+import numpy as np
 
 from .hv import HV, STAT_BAD, parse_mask
 
@@ -65,8 +76,15 @@ class HVControl(HV):
         if not set(self.channels) <= {0, 1, 2, 3}:
             raise ValueError("channels must be native CAEN channels 0-3 (4 = group address, not allowed)")
         self.max_vset_v, self.max_iset_ua = float(max_vset_v), float(max_iset_ua)
-        self.log_path = Path(log_dir) / f"{datetime.date.today().isoformat()}.log"
+        day = datetime.date.today().isoformat()
+        self.log_path = Path(log_dir) / f"{day}.log"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.record_path = Path(log_dir) / "hv.sqlite3"
+        with sqlite3.connect(self.record_path) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS hv (time_s REAL, channel INTEGER, vmon_v REAL, "
+                       "imon_ua REAL, stat INTEGER)")
+            db.execute("CREATE INDEX IF NOT EXISTS hv_time ON hv (time_s)")
+        db.close()
         self.board = {par: self._ask(f"$CMD:MON,PAR:{par}") for par in ("BDNAME", "BDSNUM", "BDFREL")}
         # Device ranges of VSET and ISET (read, not assumed), per channel.
         self.ranges = {ch: {par: float(self.mon_ch(ch, par)) for par in ("VMIN", "VMAX", "IMIN", "IMAXH", "IMAXL")}
@@ -193,9 +211,36 @@ class HVControl(HV):
         self.log(f"$CMD:SET,PAR:BDCLR -> {answer.strip() or 'no answer'}")
         return [f"clear alarm sent, answer {answer.strip() or 'none'}"]
 
-    # --- log ----------------------------------------------------------------------------
+    # --- log and record -----------------------------------------------------------------
+    def record(self, snapshots):
+        """Store one reading per channel: ``snapshots`` = {channel: monitor(channel)}."""
+        now = round(time.time(), 1)
+        rows = [(now, c, s["vmon_v"], s["imon_ua"], s["stat"]) for c, s in snapshots.items()]
+        db = sqlite3.connect(self.record_path)   # opened per write: the panel writes from its own thread
+        with db:
+            db.executemany("INSERT INTO hv VALUES (?, ?, ?, ?, ?)", rows)
+        db.close()
+
     def log(self, text):
         """Append one time-stamped line to the daily HV log (plain text)."""
         stamp = datetime.datetime.now().isoformat(timespec="seconds")
         with open(self.log_path, "a") as f:
             f.write(f"{stamp} {text}\n")
+
+
+def read_record(path="output/hv_log/hv.sqlite3", channel=0, t0_s=None, t1_s=None):
+    """HV readings of one channel between Unix times ``t0_s`` and ``t1_s`` (None = no limit).
+
+    Returns a dict of NumPy arrays: time_s, vmon_v, imon_ua, stat. For a run:
+    ``read_record(channel=0, t0_s=r["points"]["t_start_s"][0], t1_s=r["points"]["t_end_s"][-1])``.
+    """
+    query = "SELECT time_s, vmon_v, imon_ua, stat FROM hv WHERE channel = ?"
+    args = [int(channel)]
+    if t0_s is not None:
+        query, args = query + " AND time_s >= ?", args + [float(t0_s)]
+    if t1_s is not None:
+        query, args = query + " AND time_s <= ?", args + [float(t1_s)]
+    db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)    # read only
+    rows = np.array(db.execute(query + " ORDER BY time_s", args).fetchall(), float).reshape(-1, 4)
+    db.close()
+    return {"time_s": rows[:, 0], "vmon_v": rows[:, 1], "imon_ua": rows[:, 2], "stat": rows[:, 3].astype(int)}

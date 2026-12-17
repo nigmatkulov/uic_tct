@@ -36,12 +36,13 @@ def _colour(stat):
 class Panel:
     """Parameters: ``make_control`` = function that returns a connected HVControl (it opens the
     port); ``channels`` and ``labels`` = which channels to show and their names; ``poll_s`` =
-    monitor period [s]; ``log_every_s`` = how often VMON/IMON go into the log file."""
+    monitor period [s]; ``record_every_s`` = how often VMON/IMON/STAT go into the SQLite file
+    (also at once when a status changes)."""
 
-    def __init__(self, make_control, channels=(0, 1, 2, 3), labels=None, poll_s=3.0, log_every_s=60.0):
+    def __init__(self, make_control, channels=(0, 1, 2, 3), labels=None, poll_s=3.0, record_every_s=10.0):
         self.make_control, self.channels = make_control, tuple(channels)
         self.labels = labels or {}
-        self.poll_s, self.log_every_s = poll_s, log_every_s
+        self.poll_s, self.record_every_s = poll_s, record_every_s
         self.hv, self.thread, self.stop = None, None, threading.Event()
         self.messages = []
         self.board = w.HTML("not connected")
@@ -151,26 +152,26 @@ class Panel:
 
     def _poll(self):
         """Background loop: monitor values of every channel and the board, every poll_s."""
-        last_log = 0.0
+        last_record, last_stat = 0.0, None
         while not self.stop.is_set():
             try:
                 board = self.hv.board_status()
-                line = []
+                snaps = {}
                 for ch in self.channels:
-                    m = self.hv.monitor(ch)
+                    m = snaps[ch] = self.hv.monitor(ch)
                     c = self.cols[ch]
                     c["stat"].value = (f"<div style='background:{_colour(m['stat'])};padding:3px'>"
                                        f"{stat_text(m['stat'])}</div>")
                     c["mon"].value = f"<b>VMON {m['vmon_v']:.2f} V &nbsp; IMON {m['imon_ua']:.4f} uA</b>"
-                    line.append(f"ch{ch} {m['vmon_v']:.2f} V {m['imon_ua']:.4f} uA stat {m['stat']:#x}")
                 alarm = "none" if not board["alarm"] else f"<span style='color:red'>{board['alarm']:#x}</span>"
                 stamp = time.strftime("%H:%M:%S")
                 self.board.value = (f"<b>{self.hv.board['BDNAME']}</b> serial {self.hv.board['BDSNUM']}, "
                                     f"firmware {self.hv.board['BDFREL']} | interlock {board['interlock']} | "
                                     f"board alarm {alarm} | read {stamp}")
-                if time.time() - last_log >= self.log_every_s:
-                    self.hv.log("monitor " + "; ".join(line))
-                    last_log = time.time()
+                stat = [snaps[ch]["stat"] for ch in self.channels]
+                if time.time() - last_record >= self.record_every_s or stat != last_stat:
+                    self.hv.record(snaps)
+                    last_record, last_stat = time.time(), stat
             except Exception as error:   # show it and keep trying; the outputs are not touched
                 self._say([f"monitor read failed: {error}"])
             self.stop.wait(self.poll_s)
@@ -183,3 +184,25 @@ class Panel:
 
     def show(self):
         display(self.ui)
+
+
+def plot_record(path="output/hv_log/hv.sqlite3", channels=(0,), hours=2.0):
+    """VMON and IMON against time from the HV record (``hours`` = the last hours; None = all)."""
+    import matplotlib.pyplot as plt
+    from . import plotting
+    from .hv_control import read_record
+    plotting.use_style()
+    t0 = time.time() - 3600.0 * hours if hours else None
+    fig, ax = plt.subplots(1, 2, figsize=plotting.size(1, 2))
+    for ch in channels:
+        r = read_record(path, ch, t0_s=t0)
+        if not r["time_s"].size:
+            continue
+        t_h = (r["time_s"] - time.time()) / 3600.0                # hours before now (negative)
+        ax[0].plot(t_h, r["vmon_v"], label=f"ch{ch}")
+        ax[1].plot(t_h, r["imon_ua"], label=f"ch{ch}")
+    now = time.strftime("%Y-%m-%d %H:%M")
+    ax[0].set(xlabel=f"time - {now} [h]", ylabel="VMON [V]")
+    ax[1].set(xlabel=f"time - {now} [h]", ylabel="IMON [uA]")
+    ax[0].legend()
+    plotting.show()
