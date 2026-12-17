@@ -25,7 +25,9 @@ See `PROMPT.md` for the task and `docs/PLAN.md` for the current plan.
 - Never invent hardware commands, limits, rates, geometry or calibration values. Cite a tct doc,
   vendor manual, captured evidence, or the user's answer. If missing: ask the user.
 - Claude never connects to, moves or reconfigures real hardware. The user runs hardware steps.
-- HV is set by the operator only: `hv.py` stays read-only (no SET commands).
+- HV is set by the operator only: `hv.py` stays read-only (no SET commands). The only write path is the
+  operator's HV panel (`hv_control.py`, `hv_panel.py`, `notebooks/05_hv_panel.ipynb`), where a person presses
+  every button. Data-taking code never imports `hv_control`.
 - Never modify measurement files. Analysis writes new files in a new directory.
 - Commit locally after each milestone. Push to origin (private GitHub repo nigmatkulov/uic_tct) only when Grigory asks.
 

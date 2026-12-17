@@ -205,3 +205,77 @@ def fake_rig(lab, run, seed=1, with_hv=True, laser_on=True):
     scope = Scope("fake", instrument=inst)
     hv = HV(lab["hv"], port=FakeHVPort()) if with_hv else None
     return Rig(scope, stages, hv)
+
+
+class FakeHVBoard:
+    """A 4-channel DT5519E for practising with the HV panel (no hardware).
+
+    Answers the MON and SET commands of hv_control like the real supply: VMON ramps toward
+    VSET at RUP/RDW while the channel is ON, IMON = VMON / 200 MOhm (made up, only for
+    display), SET answers '#CMD:OK' without a value (firmware 1.14, tct).
+    """
+
+    def __init__(self, board="DT5519E"):
+        import time
+        self.time = time.monotonic
+        self.board, self.reply, self.sent, self.alarm = board, "", [], 0
+        self.ch = {c: {"VSET": 0.0, "VMON": 0.0, "ISET": 310.0, "RUP": 5.0, "RDW": 5.0, "TRIP": 10.0,
+                       "PDWN": "KILL", "IMRANGE": "LOW", "POL": "-", "on": False, "t": self.time(),
+                       "VMIN": 0.0, "VMAX": 500.0, "IMIN": 0.0, "IMAXH": 3100.0, "IMAXL": 310.0}
+                   for c in range(4)}
+
+    def _update(self, c):
+        """Move VMON toward its target at the ramp rate since the last look."""
+        s, now = self.ch[c], self.time()
+        target = s["VSET"] if s["on"] else 0.0
+        step = (s["RUP"] if target > s["VMON"] else s["RDW"]) * (now - s["t"])
+        s["VMON"] = target if abs(target - s["VMON"]) <= step else s["VMON"] + step * (1 if target > s["VMON"] else -1)
+        s["t"] = now
+
+    def _stat(self, c):
+        s = self.ch[c]
+        target = s["VSET"] if s["on"] else 0.0
+        ramp = 0 if abs(target - s["VMON"]) < 1e-9 else (0x2 if target > s["VMON"] else 0x4)
+        return (0x1 if s["on"] else 0) | ramp
+
+    def write(self, data):
+        cmd = data.decode().strip()
+        self.sent.append(cmd)
+        fields = dict(f.split(":", 1) for f in cmd[1:].split(","))
+        par, val = fields["PAR"], fields.get("VAL")
+        if "CH" not in fields:                                  # board command
+            board = {"BDNAME": self.board, "BDSNUM": "58753", "BDFREL": "1.14", "BDILK": "NO",
+                     "BDALARM": str(self.alarm), "BDNCH": "4"}
+            if par == "BDCLR":
+                self.alarm, self.reply = 0, "#CMD:OK\r\n"
+            else:
+                self.reply = f"#CMD:OK,VAL:{board[par]};\r\n"
+            return len(data)
+        c = int(fields["CH"])
+        self._update(c)
+        s = self.ch[c]
+        if fields["CMD"] == "MON":
+            value = {"VMON": f"{s['VMON']:.3f}", "IMON": f"{s['VMON'] / 200.0:.4f}",
+                     "STAT": str(self._stat(c))}.get(par, s.get(par))
+            if isinstance(value, float):
+                value = f"{value:.2f}"
+            self.reply = f"#CMD:OK,VAL:{value};\r\n" if value is not None else "#CMD:ERR,VAL:PAR\r\n"
+        else:
+            if par in ("ON", "OFF"):
+                s["on"] = par == "ON"
+            elif par in ("PDWN", "IMRANGE"):
+                s[par] = val
+            else:
+                s[par] = float(val)
+            self.reply = "#CMD:OK\r\n"
+        return len(data)
+
+    def readline(self):
+        out, self.reply = self.reply.encode(), b""
+        return out
+
+    def reset_input_buffer(self):
+        self.reply = ""
+
+    def close(self):
+        pass

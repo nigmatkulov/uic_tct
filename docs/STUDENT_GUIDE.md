@@ -25,10 +25,12 @@ One **point** = the stages move to (x, y, z), then the scope records 50 waveform
 A **run** = a list of points in one HDF5 file, `output/<date>/<run name>/<run name>.h5`.
 
 **Safety rules, always:**
-* **HV is set by hand by the operator.** The code only reads it (voltage, current, status at every point) and never
-  changes or ramps it. If a run stops because of HV, ask the operator.
+* **HV is set by the operator** with the HV panel (`notebooks/05_hv_panel.ipynb`, instructions in `docs/HV_PANEL.md`).
+  The data-taking code only reads it (voltage, current, status at every point) and never changes or ramps it.
+  If a run stops because of HV, ask the operator.
 * **Only one program per instrument.** Close every other notebook kernel that uses the scope, the stages or the HV
-  supply. Never use the tct CAEN panel during a run (the supply has no display: the run's progress line shows the HV).
+  supply. Press Disconnect in the HV panel before a run, and never use the tct CAEN panel during a run (the supply has no
+  display: the run's progress line shows the HV).
 * **Only three strips are read.** Every run file has `[scan] region_mm`: the stages refuse any point outside it.
 * The scope settings are made on the front panel. The code only reads them and refuses to start if they differ from
   `[scope.expected]` in the run file.
@@ -44,7 +46,7 @@ defaults** after an update. Always type the settings of this guide again.
 
 ## Step 2. Check the instruments (nothing moves)
 
-1. HV on by the operator (*185 V, about 0.93 uA, stable*). Laser on.
+1. HV on by the operator with the HV panel (*185 V, about 0.93 uA, stable*), then **Disconnect** the panel. Laser on.
 2. `notebooks/00_hardware_check.ipynb`: the scope, the three stages and the HV supply answer. The printed scope settings
    must match `[scope.expected]` of the run file.
 3. `notebooks/tests/T2_waveform_truth.ipynb`: you should see the laser pulse on a strip, *about 50 ns after the trigger
@@ -339,12 +341,13 @@ The y axis of a waveform plot is the real input voltage: the scope offset only m
 so the baseline is near 0 mV whatever the offset is.
 
 ## B6. One program per instrument
-Only ONE program may talk to the HV supply (and to the scope) at a time. During a run do **not** use the tct
-notebook `05_CAEN_control_panel.ipynb` (not even "refresh status") or any other CAEN tool: the two programs
+Only ONE program may talk to the HV supply (and to the scope) at a time. Before a run press **Disconnect** in
+our HV panel (`notebooks/05_hv_panel.ipynb`). During a run do **not** use the HV panel, the tct notebook
+`05_CAEN_control_panel.ipynb` (not even "refresh status") or any other CAEN tool: the two programs
 steal each other's answers and the run stops with an HV read error (seen on 2026-12-14). The supply has no
 display: during a run the progress line of the run cell shows the HV it reads at every point
-(`HV <VMON> V <IMON> uA`), and every point stores VSET, VMON, IMON and STAT in the data file. Use the tct panel
-only between runs, and shut its kernel down before the next run. Check who has the port open with
+(`HV <VMON> V <IMON> uA`), and every point stores VSET, VMON, IMON and STAT in the data file. Use the HV panel
+only between runs (our panel and the run open the port exclusively, so the second one refuses at once). Check who has the port open with
 `fuser -v /dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00`.
 
 ## B7. The flags

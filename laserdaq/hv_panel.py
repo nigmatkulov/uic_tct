@@ -1,0 +1,183 @@
+"""HV panel: a small Jupyter GUI (ipywidgets) for the operator of the CAEN DT5519EN.
+
+Used by notebooks/05_hv_panel.ipynb. One column per channel:
+  monitor (VMON, IMON, status, refreshed every ``poll_s``), read-back settings,
+  four edit boxes (VSET, ISET, ramp up, ramp down) + Apply, ON (needs the 'arm' tick) and OFF.
+Deliberately small: no trip/power-down/range editing, no group commands, no EEPROM or firmware.
+Top row: Connect, Disconnect (frees the port for a run), Clear alarm (needs 'arm'), ALL OFF.
+All logic and all checks are in hv_control.HVControl; this file only draws and calls it.
+"""
+
+import threading
+import time
+
+import ipywidgets as w
+from IPython.display import display
+
+from .hv import STAT_BAD
+from .hv_control import stat_text
+
+# Only the four values an operator changes. Trip, power-down mode and current range are shown,
+# not edited (they stay as configured).
+EDIT = {"VSET": ("VSET [V]", 1.0), "ISET": ("ISET [uA]", 1.0), "RUP": ("Ramp up [V/s]", 1.0),
+        "RDW": ("Ramp down [V/s]", 1.0)}
+STYLE = {"description_width": "110px"}
+
+
+def _colour(stat):
+    """Background colour of the status box: red alarm, orange ramping, green ON, grey OFF."""
+    if stat & STAT_BAD:
+        return "#f4a6a6"
+    if stat & 0x6:
+        return "#ffd27f"
+    return "#a8e6a3" if stat & 0x1 else "#dddddd"
+
+
+class Panel:
+    """Parameters: ``make_control`` = function that returns a connected HVControl (it opens the
+    port); ``channels`` and ``labels`` = which channels to show and their names; ``poll_s`` =
+    monitor period [s]; ``log_every_s`` = how often VMON/IMON go into the log file."""
+
+    def __init__(self, make_control, channels=(0, 1, 2, 3), labels=None, poll_s=3.0, log_every_s=60.0):
+        self.make_control, self.channels = make_control, tuple(channels)
+        self.labels = labels or {}
+        self.poll_s, self.log_every_s = poll_s, log_every_s
+        self.hv, self.thread, self.stop = None, None, threading.Event()
+        self.messages = []
+        self.board = w.HTML("not connected")
+        self.msg = w.HTML()
+        connect, disconnect = w.Button(description="Connect"), w.Button(description="Disconnect")
+        self.arm_clear = w.Checkbox(description="arm", indent=False, layout=w.Layout(width="60px"))
+        clear = w.Button(description="Clear alarm")
+        all_off = w.Button(description="ALL OFF", button_style="danger")
+        connect.on_click(lambda _: self.connect())
+        disconnect.on_click(lambda _: self.disconnect())
+        clear.on_click(lambda _: self._clear())
+        all_off.on_click(lambda _: self._do(lambda: self.hv.all_off()))
+        self.cols = {ch: self._column(ch) for ch in self.channels}
+        top = w.HBox([connect, disconnect, self.arm_clear, clear, all_off])
+        self.ui = w.VBox([top, self.board, w.HBox([c["box"] for c in self.cols.values()]), self.msg])
+
+    # --- layout of one channel ----------------------------------------------------------
+    def _column(self, ch):
+        c = {"title": w.HTML(f"<b>Ch {ch}</b> {self.labels.get(ch, '')}"),
+             "stat": w.HTML(), "mon": w.HTML(), "set": w.HTML(),
+             "edit": {par: w.FloatText(description=text, step=step, style=STYLE, layout=w.Layout(width="230px"))
+                      for par, (text, step) in EDIT.items()},
+             "arm": w.Checkbox(description="arm ON", indent=False, layout=w.Layout(width="80px"))}
+        apply, on, off = w.Button(description="Apply"), w.Button(description="ON", button_style="success"), \
+            w.Button(description="OFF", button_style="warning")
+        apply.on_click(lambda _: self._do(lambda: self._apply(ch)))
+        on.on_click(lambda _: self._on(ch))
+        off.on_click(lambda _: self._do(lambda: self.hv.switch_off(ch)))
+        c["box"] = w.VBox([c["title"], c["stat"], c["mon"], c["set"], *c["edit"].values(),
+                           apply, w.HBox([c["arm"], on, off])],
+                          layout=w.Layout(border="1px solid #999", padding="6px", margin="3px"))
+        return c
+
+    # --- actions ------------------------------------------------------------------------
+    def connect(self):
+        if self.hv is not None:
+            return self._say(["already connected"])
+        try:
+            self.hv = self.make_control()
+        except Exception as error:           # port busy, wrong board, ...: show it, change nothing
+            return self._say([f"connect FAILED: {error}"])
+        b = self.hv.board
+        self.board.value = f"<b>{b['BDNAME']}</b> serial {b['BDSNUM']}, firmware {b['BDFREL']}"
+        for ch in self.channels:
+            self._load_settings(ch)
+        self.stop.clear()
+        self.thread = threading.Thread(target=self._poll, daemon=True)
+        self.thread.start()
+        self._say(["connected; settings read from the supply into the edit boxes"])
+
+    def disconnect(self):
+        """Stop the monitor and close the port. The outputs stay as they are."""
+        self.stop.set()
+        if self.thread is not None:
+            self.thread.join(timeout=10 * self.poll_s)
+        if self.hv is not None:
+            self.hv.log("disconnected")
+            self.hv.close()
+        self.hv, self.thread = None, None
+        self.board.value = "not connected (port free for a run)"
+        self._say(["disconnected: the HV outputs are unchanged"])
+
+    def _do(self, action):
+        """Run one action of HVControl and show its messages (and any error)."""
+        if self.hv is None:
+            return self._say(["not connected"])
+        try:
+            self._say(action())
+        except Exception as error:
+            self._say([f"FAILED: {error}"])
+        for ch in self.channels:
+            self._load_settings(ch, edit=False)
+
+    def _apply(self, ch):
+        new = {par: box.value for par, box in self.cols[ch]["edit"].items()}
+        return self.hv.apply(ch, new)
+
+    def _on(self, ch):
+        arm = self.cols[ch]["arm"]
+        if not arm.value:
+            return self._say([f"ch{ch}: tick 'arm ON' first"])
+        arm.value = False                   # one tick = one ON
+        self._do(lambda: self.hv.switch_on(ch))
+
+    def _clear(self):
+        if not self.arm_clear.value:
+            return self._say(["tick 'arm' next to Clear alarm first"])
+        self.arm_clear.value = False
+        self._do(lambda: self.hv.clear_alarm())
+
+    # --- display ------------------------------------------------------------------------
+    def _load_settings(self, ch, edit=True):
+        """Read the settings back; show them, and (on connect) copy them into the edit boxes."""
+        try:
+            s = self.hv.settings(ch)
+        except Exception as error:
+            return self._say([f"ch{ch} read FAILED: {error}"])
+        c = self.cols[ch]
+        c["set"].value = (f"<small>set: {s['VSET']:.2f} V, {s['ISET']:.2f} uA, up {s['RUP']:.0f} / down "
+                          f"{s['RDW']:.0f} V/s, trip {s['TRIP']} s, {s['PDWN']}, I range {s['IMRANGE']}, "
+                          f"polarity {s['POL']}</small>")
+        if edit:
+            for par, box in c["edit"].items():
+                box.value = s[par]
+
+    def _poll(self):
+        """Background loop: monitor values of every channel and the board, every poll_s."""
+        last_log = 0.0
+        while not self.stop.is_set():
+            try:
+                board = self.hv.board_status()
+                line = []
+                for ch in self.channels:
+                    m = self.hv.monitor(ch)
+                    c = self.cols[ch]
+                    c["stat"].value = (f"<div style='background:{_colour(m['stat'])};padding:3px'>"
+                                       f"{stat_text(m['stat'])}</div>")
+                    c["mon"].value = f"<b>VMON {m['vmon_v']:.2f} V &nbsp; IMON {m['imon_ua']:.4f} uA</b>"
+                    line.append(f"ch{ch} {m['vmon_v']:.2f} V {m['imon_ua']:.4f} uA stat {m['stat']:#x}")
+                alarm = "none" if not board["alarm"] else f"<span style='color:red'>{board['alarm']:#x}</span>"
+                stamp = time.strftime("%H:%M:%S")
+                self.board.value = (f"<b>{self.hv.board['BDNAME']}</b> serial {self.hv.board['BDSNUM']}, "
+                                    f"firmware {self.hv.board['BDFREL']} | interlock {board['interlock']} | "
+                                    f"board alarm {alarm} | read {stamp}")
+                if time.time() - last_log >= self.log_every_s:
+                    self.hv.log("monitor " + "; ".join(line))
+                    last_log = time.time()
+            except Exception as error:   # show it and keep trying; the outputs are not touched
+                self._say([f"monitor read failed: {error}"])
+            self.stop.wait(self.poll_s)
+
+    def _say(self, lines):
+        stamp = time.strftime("%H:%M:%S")
+        self.messages = [f"{stamp} {line}" for line in lines] + self.messages
+        self.messages = self.messages[:12]
+        self.msg.value = "<pre style='margin:0'>" + "\n".join(self.messages) + "</pre>"
+
+    def show(self):
+        display(self.ui)
