@@ -178,11 +178,18 @@ class LaserControl(Laser):
         return (msgs or ["nothing changed"]) + ([f"CHECK: {', '.join(wrong)}"] if wrong else [])
 
     def emission(self, on):
-        """Laser emission ON (ld=1) or OFF (ld=0). ON needs the interlock closed."""
-        if on and not self.state()["interlock"]:
-            return ["emission NOT switched on: interlock open"]
+        """Laser emission ON (ld=1) or OFF (ld=0).
+
+        The controller itself refuses emission without the interlock (manual 3.1.2). The mState?
+        interlock field is NOT used to block: on our laser it reads 0 while the front ON button
+        works (2026-12-18), so its meaning is not the one we assumed. The read-back tells.
+        """
         self._set("ld", 1 if on else 0)
-        return [f"emission {'ON' if on else 'OFF'}: read back {'ON' if self.state()['emission'] else 'OFF'}"]
+        back = self.state()["emission"]
+        msg = f"emission {'ON' if on else 'OFF'} sent: read back {'ON' if back else 'OFF'}"
+        if on and not back:
+            msg += "  <-- laser did not start: look at the controller display (interlock plug? key switch?)"
+        return [msg]
 
     def log(self, text):
         stamp = datetime.datetime.now().isoformat(timespec="seconds")

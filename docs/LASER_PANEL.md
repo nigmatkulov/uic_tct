@@ -9,8 +9,9 @@ chapter 6 "RS232 Commands v1.1.AEe" (USB/FTDI, 19200 baud, 8N1, commands end wit
 ## Safety first
 * The PILAS is a **class 3B** laser (manual 1.4.2): certified laser safety glasses; beam enclosed;
   never look into the beam or check the LED by looking into the aperture.
-* The emission needs the **interlock** closed (rear 2.5 mm plug). The front ON button and the key switch
-  still work without the software.
+* The emission needs the **interlock** closed (rear 2.5 mm plug); the controller enforces this itself.
+  The panel shows the raw interlock field of `mState?`: on our laser it reads 0 while emission works
+  (2026-12-18), so the panel does not use it. After Emission ON it reads back the emission state.
 * Emission ON needs a tick in `arm ON` first (one tick = one ON). Emission OFF works at once.
 
 ## One program at a time
@@ -21,7 +22,7 @@ The manual also says: connect only one of USB or RS232.
 ## Step by step
 1. Open the notebook, set `USE_FAKE = False` (keep `True` to practise), run all cells, press **Connect**.
 2. The top lines show the device information (`version?`) and the state, refreshed every 2 s: emission
-   (red background = ON), interlock, trigger source, frequency (and the measured external frequency),
+   (red background = ON), interlock field, trigger source, frequency (and the measured external frequency),
    tune mode and tune, TEC, laser-diode temperature, head temperature.
 3. **Change settings**: trigger (internal / external adjustable / external TTL), frequency [Hz] (internal
    trigger only, 25 Hz to 40 MHz), tune mode (auto = factory value, locked; manual), tune (0-1000).

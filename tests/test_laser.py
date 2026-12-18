@@ -27,12 +27,10 @@ def test_apply_limits_and_tune_mode(ctl):
     assert ctl.log_path.read_text().count("-> done") == 2
 
 
-def test_emission_needs_interlock(ctl):
-    ctl.port.interlock = 0
-    assert "interlock open" in ctl.emission(True)[0] and "ld=1" not in ctl.port.sent
-    ctl.port.interlock = 1
-    assert ctl.emission(True) == ["emission ON: read back ON"]
-    assert ctl.emission(False) == ["emission OFF: read back OFF"]
+def test_emission_on_off(ctl):
+    ctl.port.interlock = 0                         # real laser: field 0 while emission works
+    assert ctl.emission(True) == ["emission ON sent: read back ON"]
+    assert ctl.emission(False) == ["emission OFF sent: read back OFF"]
 
 
 def test_presets_and_run_check(ctl, tmp_path):

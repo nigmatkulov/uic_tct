@@ -133,7 +133,7 @@ class LaserPanel:
                 colour = "#f4a6a6" if on else "#dddddd"
                 self.state.value = (
                     f"<div style='background:{colour};padding:4px'><b>emission {'ON' if on else 'OFF'}</b> | "
-                    f"interlock {'closed' if st['interlock'] else '<b>OPEN</b>'} | trigger {TRIGGER.get(st['trigger_source'])} | "
+                    f"interlock field {st['interlock']} | trigger {TRIGGER.get(st['trigger_source'])} | "
                     f"f {st['frequency_hz']} Hz (external measured {st['ext_frequency_hz']} Hz) | "
                     f"tune {TUNE_MODE.get(st['tune_mode'])} {st['tune']} | TEC {'on' if st['tec_on'] else 'OFF'}, "
                     f"diode temp {'ok' if st['diode_temp_ok'] else '<b>BAD</b>'}, head {st['head_temp_raw'] / 100:.2f} C"
