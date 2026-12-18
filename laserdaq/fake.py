@@ -300,6 +300,8 @@ class FakePilas:
             out = [f"{self.interlock} {v['ld']} 0 {v['ts']} {v['te']} {v['tm']} 0 1 1 0 2393 0 {v['f']} {v['tune'] * 10} 0"]
         elif cmd == "version?":
             out = ["fake PILAS EGI-D2-40", "firmware V1.1.AEe (fake)"]
+        elif cmd == "tune?":                                  # as the real laser (lab PC 2026-12-18)
+            out = [f"tune value:\t\t     {v['tune'] / 10:.2f} %"]
         elif cmd.endswith("?") and cmd[:-1] in v:
             out = [str(v[cmd[:-1]])]
         elif "=" in cmd and cmd.split("=")[0] in v:

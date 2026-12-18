@@ -26,10 +26,12 @@ MSTATE = ("interlock", "emission", "emission_cw", "trigger_source", "trigger_edg
           "ext_frequency_hz", "frequency_hz", "tune_raw_mstate", "cw_power_raw")
 TRIGGER = {0: "internal", 1: "external adjustable", 2: "external TTL"}   # ts= values
 TUNE_MODE = {1: "auto", 0: "manual"}                                       # tm= values
-# What a preset holds: trigger source, internal frequency [Hz], tune mode, tune (raw value of
-# tune=, manual: 0000-1000 with 1000 = 100 %). The emission is never part of a preset.
+# What a preset holds: trigger source, internal frequency [Hz], tune mode, tune [%].
+# Tune: tune? answers in percent ("tune value: 95.10 %", lab PC 2026-12-18); tune= takes 0000-1000
+# with 1000 = 100 % (manual), i.e. 0.1 % steps. The emission is never part of a preset.
 PRESET_KEYS = ("ts", "f", "tm", "tune")
-LIMITS = {"ts": (0, 2), "tm": (0, 1), "tune": (0, 1000), "ld": (0, 1),
+TUNE_TOLERANCE = 0.05                 # % : half of the 0.1 % step of tune=
+LIMITS = {"ts": (0, 2), "tm": (0, 1), "tune": (0, 100), "ld": (0, 1),
           "f": (25, 40_000_000)}   # manual: "from f=25 for 25 Hz up to maximum frequency"; EGI-D2-40: 40 MHz
 
 
@@ -82,7 +84,7 @@ class Laser:
         if len(values) != len(MSTATE):
             raise RuntimeError(f"mState? gave {len(values)} values, expected {len(MSTATE)}: {values}")
         st = dict(zip(MSTATE, (int(v) for v in values)))
-        st["tune"] = int(number(self.ask("tune?")[0]))   # raw value as used by tune=
+        st["tune"] = number(self.ask("tune?")[0])        # percent
         return st
 
     def settings(self, st=None):
@@ -102,7 +104,12 @@ def compare_preset(observed, preset):
     """Differences between the laser settings and a preset (empty list = the same).
     The internal frequency only matters with the internal trigger (ts = 0)."""
     keys = [k for k in PRESET_KEYS if not (k == "f" and preset["ts"] != 0)]
-    return [f"{k}: laser {observed[k]} != preset {preset[k]}" for k in keys if observed[k] != preset[k]]
+    return [f"{k}: laser {observed[k]} != preset {preset[k]}" for k in keys if not same(k, observed[k], preset[k])]
+
+
+def same(key, a, b):
+    """Equal settings (tune within TUNE_TOLERANCE %, the others exactly)."""
+    return abs(float(a) - float(b)) <= TUNE_TOLERANCE if key == "tune" else int(a) == int(b)
 
 
 # --- presets: configs/laser_presets.toml, one table per name -----------------------------
@@ -117,11 +124,11 @@ def save_preset(name, values, path="configs/laser_presets.toml", note=""):
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("preset name: letters, digits, _ and - only")
     presets = load_presets(path)
-    presets[name] = {k: int(values[k]) for k in PRESET_KEYS}
+    presets[name] = {k: (round(float(values[k]), 1) if k == "tune" else int(values[k])) for k in PRESET_KEYS}
     if note:
         presets[name]["note"] = note
     lines = ["# PILAS laser presets (05b laser panel). ts: 0 internal, 1 ext. adjustable, 2 ext. TTL trigger;",
-             "# f: internal frequency [Hz]; tm: 1 auto, 0 manual tune; tune: raw tune= value (0-1000, 1000 = 100 %).",
+             "# f: internal frequency [Hz]; tm: 1 auto, 0 manual tune; tune: percent (100 % = low amplitude).",
              "# A run uses [laser] preset of its run file, or \"default\"."]
     for key, p in presets.items():
         lines.append(f"\n[{key}]")
@@ -146,9 +153,10 @@ class LaserControl(Laser):
 
     def _set(self, par, value):
         lo, hi = LIMITS[par]
-        if not lo <= int(value) <= hi:
+        if not lo <= float(value) <= hi:
             raise ValueError(f"{par}={value} outside {lo}-{hi}")
-        command = f"{par}={int(value):04d}" if par == "tune" else f"{par}={int(value)}"
+        # tune= takes per mille with 4 digits (manual: 0500 = 50.0 %)
+        command = f"tune={round(float(value) * 10):04d}" if par == "tune" else f"{par}={int(value)}"
         try:
             answer = self.ask(command)[0]
         except RuntimeError as error:
@@ -162,19 +170,19 @@ class LaserControl(Laser):
         """Write the changed preset values (dict with keys of PRESET_KEYS); returns messages.
         Order: trigger source, frequency, tune mode, tune. Emission is not touched."""
         bad = [f"{k}={v} outside {LIMITS[k]}" for k, v in new.items()
-               if k in LIMITS and not LIMITS[k][0] <= int(v) <= LIMITS[k][1]]
+               if k in LIMITS and not LIMITS[k][0] <= float(v) <= LIMITS[k][1]]
         bad += [f"{k} cannot be set here" for k in new if k not in PRESET_KEYS]
         if bad:
             return ["NOT written: " + "; ".join(bad)]
         old, msgs = self.settings(), []
-        if "tune" in new and int(new["tune"]) != old["tune"] and int(new.get("tm", old["tm"])) == 1:
+        if "tune" in new and not same("tune", new["tune"], old["tune"]) and int(new.get("tm", old["tm"])) == 1:
             return ["NOT written: tune can only be changed in manual tune mode (tm = 0)"]
         for k in PRESET_KEYS:
-            if k in new and int(new[k]) != old[k]:
+            if k in new and not same(k, new[k], old[k]):
                 self._set(k, new[k])
-                msgs.append(f"{k}: {old[k]} -> {int(new[k])}")
+                msgs.append(f"{k}: {old[k]} -> {new[k]}")
         back = self.settings()
-        wrong = [f"{k} read back {back[k]}" for k in new if k in PRESET_KEYS and back[k] != int(new[k])]
+        wrong = [f"{k} read back {back[k]}" for k in new if k in PRESET_KEYS and not same(k, back[k], new[k])]
         return (msgs or ["nothing changed"]) + ([f"CHECK: {', '.join(wrong)}"] if wrong else [])
 
     def emission(self, on):

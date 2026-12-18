@@ -9,9 +9,8 @@ chapter 6 "RS232 Commands v1.1.AEe" (USB/FTDI, 19200 baud, 8N1, commands end wit
 ## Safety first
 * The PILAS is a **class 3B** laser (manual 1.4.2): certified laser safety glasses; beam enclosed;
   never look into the beam or check the LED by looking into the aperture.
-* The emission needs the **interlock** closed (rear 2.5 mm plug); the controller enforces this itself.
-  The panel shows the raw interlock field of `mState?`: on our laser it reads 0 while emission works
-  (2026-12-18), so the panel does not use it. After Emission ON it reads back the emission state.
+* The emission needs the **interlock** closed (rear 2.5 mm plug). The front ON button and the key switch
+  still work without the software.
 * Emission ON needs a tick in `arm ON` first (one tick = one ON). Emission OFF works at once.
 
 ## One program at a time
@@ -22,10 +21,10 @@ The manual also says: connect only one of USB or RS232.
 ## Step by step
 1. Open the notebook, set `USE_FAKE = False` (keep `True` to practise), run all cells, press **Connect**.
 2. The top lines show the device information (`version?`) and the state, refreshed every 2 s: emission
-   (red background = ON), interlock field, trigger source, frequency (and the measured external frequency),
+   (red background = ON), interlock, trigger source, frequency (and the measured external frequency),
    tune mode and tune, TEC, laser-diode temperature, head temperature.
 3. **Change settings**: trigger (internal / external adjustable / external TTL), frequency [Hz] (internal
-   trigger only, 25 Hz to 40 MHz), tune mode (auto = factory value, locked; manual), tune (0-1000).
+   trigger only, 25 Hz to 40 MHz), tune mode (auto = factory value, locked; manual), tune [%] in 0.1 % steps.
    Press **Apply**: only changed values are sent, each must be answered "done" and is read back.
    Tune can only be changed in manual mode.
 4. **Emission**: tick `arm ON`, press **Emission ON**; the state line turns red and the controller's ON
@@ -36,7 +35,7 @@ The manual also says: connect only one of USB or RS232.
 6. **Before a run**: load the preset of the run, switch the emission on, press **Disconnect**.
 
 ## Presets and runs
-A preset holds `ts` (trigger source), `f` (internal frequency, Hz), `tm` (tune mode) and `tune`.
+A preset holds `ts` (trigger source), `f` (internal frequency, Hz), `tm` (tune mode) and `tune` (%).
 Each run file names its preset in `[laser] preset = "..."`; without it the run uses **`default`**.
 At the start of a run (and on a resume) the run READS the laser and refuses to start if
 * the preset does not exist in `configs/laser_presets.toml`,
@@ -46,10 +45,10 @@ The data file then stores `laser_preset`, `laser_preset_values`, `laser_state` (
 and `laser_info` (`version?`). The values typed in `[laser]` of the run file (wavelength, ND filter, ...)
 are stored as before.
 
-## Tune numbers: check once
-The manual gives `tune=` as 0000-1000 (1000 = 100 %), but its `mState?` example shows the tune as
-5000 = 50.00 %. The panel shows and stores the value of `tune?` (the same scale as `tune=`). Check once
-that the value shown matches the controller's display. Tune 100 % = low pulse amplitude, 0 % = high.
+## Tune numbers
+`tune?` answers in percent (`tune value: 95.10 %`, lab PC 2026-12-18; `mState?` shows the same as 9510).
+`tune=` takes per mille with 4 digits (manual: `tune=0500` = 50.0 %), so the panel sends percent x 10 and
+the tune can be set in 0.1 % steps. Presets store percent. Tune 100 % = low pulse amplitude, 0 % = high.
 
 ## First check on the real laser
 1. Update (`git pull`), restart the kernels. Practise with `USE_FAKE = True`.

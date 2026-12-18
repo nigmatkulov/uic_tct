@@ -29,7 +29,8 @@ class LaserPanel:
         self.edit = {"ts": w.Dropdown(options=[(t, k) for k, t in TRIGGER.items()], description="trigger", style=STYLE, layout=LAYOUT),
                      "f": w.IntText(description="frequency [Hz]", style=STYLE, layout=LAYOUT),
                      "tm": w.Dropdown(options=[(t, k) for k, t in TUNE_MODE.items()], description="tune mode", style=STYLE, layout=LAYOUT),
-                     "tune": w.IntText(description="tune (0-1000)", style=STYLE, layout=LAYOUT)}
+                     "tune": w.BoundedFloatText(description="tune [%]", min=0.0, max=100.0, step=0.1,
+                                                style=STYLE, layout=LAYOUT)}   # 100 % = low amplitude
         self.arm = w.Checkbox(description="arm ON", indent=False, layout=w.Layout(width="80px"))
         self.preset = w.Dropdown(description="preset", style=STYLE, layout=LAYOUT)
         self.name = w.Text(description="save as", value="default", style=STYLE, layout=LAYOUT)
@@ -77,7 +78,7 @@ class LaserPanel:
         self._say(["disconnected: the laser keeps its settings and emission state"])
 
     def _values(self):
-        return {k: int(box.value) for k, box in self.edit.items()}
+        return {k: (round(box.value, 1) if k == "tune" else int(box.value)) for k, box in self.edit.items()}
 
     def _do(self, action):
         if self.laser is None:
@@ -118,7 +119,7 @@ class LaserPanel:
     # --- display ------------------------------------------------------------------------
     def _fill(self, values):
         for k, box in self.edit.items():
-            box.value = int(values[k])
+            box.value = round(float(values[k]), 1) if k == "tune" else int(values[k])
 
     def _refresh_presets(self):
         names = list(load_presets(self.presets_file))
@@ -135,7 +136,7 @@ class LaserPanel:
                     f"<div style='background:{colour};padding:4px'><b>emission {'ON' if on else 'OFF'}</b> | "
                     f"interlock field {st['interlock']} | trigger {TRIGGER.get(st['trigger_source'])} | "
                     f"f {st['frequency_hz']} Hz (external measured {st['ext_frequency_hz']} Hz) | "
-                    f"tune {TUNE_MODE.get(st['tune_mode'])} {st['tune']} | TEC {'on' if st['tec_on'] else 'OFF'}, "
+                    f"tune {TUNE_MODE.get(st['tune_mode'])} {st['tune']:.2f} % | TEC {'on' if st['tec_on'] else 'OFF'}, "
                     f"diode temp {'ok' if st['diode_temp_ok'] else '<b>BAD</b>'}, head {st['head_temp_raw'] / 100:.2f} C"
                     f" | read {time.strftime('%H:%M:%S')}</div>")
             except Exception as error:
