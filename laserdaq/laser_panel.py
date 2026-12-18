@@ -16,6 +16,13 @@ from .laser import PRESET_KEYS, TRIGGER, TUNE_MODE, load_presets, save_preset
 
 STYLE = {"description_width": "130px"}
 LAYOUT = w.Layout(width="320px")
+UNITS = {"Hz": 1, "kHz": 1_000, "MHz": 1_000_000}   # frequency box: number x unit (presets store Hz)
+
+
+def with_unit(hz):
+    """1000000 -> (1.0, 'MHz'), 25000 -> (25.0, 'kHz'), 50 -> (50.0, 'Hz')."""
+    unit = "MHz" if hz >= 1e6 else "kHz" if hz >= 1e3 else "Hz"
+    return hz / UNITS[unit], unit
 
 
 class LaserPanel:
@@ -27,10 +34,11 @@ class LaserPanel:
         self.laser, self.thread, self.stop, self.messages = None, None, threading.Event(), []
         self.info, self.state, self.msg = w.HTML("not connected"), w.HTML(), w.HTML()
         self.edit = {"ts": w.Dropdown(options=[(t, k) for k, t in TRIGGER.items()], description="trigger", style=STYLE, layout=LAYOUT),
-                     "f": w.IntText(description="frequency [Hz]", style=STYLE, layout=LAYOUT),
+                     "f": w.FloatText(description="frequency", style=STYLE, layout=w.Layout(width="240px")),
                      "tm": w.Dropdown(options=[(t, k) for k, t in TUNE_MODE.items()], description="tune mode", style=STYLE, layout=LAYOUT),
                      "tune": w.BoundedFloatText(description="tune [%]", min=0.0, max=100.0, step=0.1,
                                                 style=STYLE, layout=LAYOUT)}   # 100 % = low amplitude
+        self.unit = w.Dropdown(options=list(UNITS), value="Hz", layout=w.Layout(width="75px"))
         self.arm = w.Checkbox(description="arm ON", indent=False, layout=w.Layout(width="80px"))
         self.preset = w.Dropdown(description="preset", style=STYLE, layout=LAYOUT)
         self.name = w.Text(description="save as", value="default", style=STYLE, layout=LAYOUT)
@@ -44,7 +52,8 @@ class LaserPanel:
             b[text] = w.Button(description=text, button_style=styles.get(text, ""))
             b[text].on_click(lambda _, action=action: action())
         self.ui = w.VBox([w.HBox([b["Connect"], b["Disconnect"]]), self.info, self.state,
-                          w.HBox([w.VBox([*self.edit.values(), b["Apply"]]),
+                          w.HBox([w.VBox([self.edit["ts"], w.HBox([self.edit["f"], self.unit]),
+                                          self.edit["tm"], self.edit["tune"], b["Apply"]]),
                                   w.VBox([self.preset, b["Load preset"], self.name, b["Save current"]])]),
                           w.HBox([self.arm, b["Emission ON"], b["Emission OFF"]]), self.msg])
         self._refresh_presets()
@@ -78,7 +87,9 @@ class LaserPanel:
         self._say(["disconnected: the laser keeps its settings and emission state"])
 
     def _values(self):
-        return {k: (round(box.value, 1) if k == "tune" else int(box.value)) for k, box in self.edit.items()}
+        values = {k: (round(box.value, 1) if k == "tune" else int(box.value)) for k, box in self.edit.items()}
+        values["f"] = int(round(self.edit["f"].value * UNITS[self.unit.value]))   # always Hz for the laser
+        return values
 
     def _do(self, action):
         if self.laser is None:
@@ -120,6 +131,7 @@ class LaserPanel:
     def _fill(self, values):
         for k, box in self.edit.items():
             box.value = round(float(values[k]), 1) if k == "tune" else int(values[k])
+        self.edit["f"].value, self.unit.value = with_unit(int(values["f"]))
 
     def _refresh_presets(self):
         names = list(load_presets(self.presets_file))
@@ -132,10 +144,11 @@ class LaserPanel:
                 st = self.laser.state()
                 on = st["emission"]
                 colour = "#f4a6a6" if on else "#dddddd"
+                f_int, f_ext = with_unit(st["frequency_hz"]), with_unit(st["ext_frequency_hz"])
                 self.state.value = (
                     f"<div style='background:{colour};padding:4px'><b>emission {'ON' if on else 'OFF'}</b> | "
                     f"interlock field {st['interlock']} | trigger {TRIGGER.get(st['trigger_source'])} | "
-                    f"f {st['frequency_hz']} Hz (external measured {st['ext_frequency_hz']} Hz) | "
+                    f"f {f_int[0]:g} {f_int[1]} (external measured {f_ext[0]:g} {f_ext[1]}) | "
                     f"tune {TUNE_MODE.get(st['tune_mode'])} {st['tune']:.2f} % | TEC {'on' if st['tec_on'] else 'OFF'}, "
                     f"diode temp {'ok' if st['diode_temp_ok'] else '<b>BAD</b>'}, head {st['head_temp_raw'] / 100:.2f} C"
                     f" | read {time.strftime('%H:%M:%S')}</div>")

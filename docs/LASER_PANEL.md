@@ -23,8 +23,8 @@ The manual also says: connect only one of USB or RS232.
 2. The top lines show the device information (`version?`) and the state, refreshed every 2 s: emission
    (red background = ON), interlock, trigger source, frequency (and the measured external frequency),
    tune mode and tune, TEC, laser-diode temperature, head temperature.
-3. **Change settings**: trigger (internal / external adjustable / external TTL), frequency [Hz] (internal
-   trigger only, 25 Hz to 40 MHz), tune mode (auto = factory value, locked; manual), tune [%] in 0.1 % steps.
+3. **Change settings**: trigger (internal / external adjustable / external TTL), frequency (number + Hz/kHz/MHz menu;
+   internal trigger only, 25 Hz to 40 MHz; presets store Hz), tune mode (auto = factory value, locked; manual), tune [%] in 0.1 % steps.
    Press **Apply**: only changed values are sent, each must be answered "done" and is read back.
    Tune can only be changed in manual mode.
 4. **Emission**: tick `arm ON`, press **Emission ON**; the state line turns red and the controller's ON
