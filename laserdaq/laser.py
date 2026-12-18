@@ -146,7 +146,7 @@ class LaserControl(Laser):
     """
 
     def __init__(self, cfg, log_dir="output/laser_log", port=None):
-        super().__init__(cfg, port=port)
+        super().__init__(cfg, port=port)   # connecting only reads: the laser keeps its state
         self.log_path = Path(log_dir) / f"{datetime.date.today().isoformat()}.log"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log("connected")

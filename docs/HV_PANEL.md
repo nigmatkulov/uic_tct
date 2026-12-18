@@ -32,6 +32,17 @@ the panel refuses LOW with an ISET above the LOW maximum (lower ISET in the same
 tct once saw the supply change LOW to HIGH by itself after a settings write: check the range in the
 settings line after every Apply.
 
+## Reconnect (lost connection, kernel restart, reboot, code update)
+The supply keeps its state when the computer loses the connection: voltages, current limits, ramps and ON/OFF stay as they are. Connecting only READS
+(board name, serial, ranges and settings; no SET command), so it is always safe to connect again and look:
+* **Reconnect** button: closes what is left of the old connection and connects again.
+* After a kernel restart, a reboot or `git pull`: run all cells and press **Connect**. The edit boxes are
+  filled from the device, so nothing old is written back.
+* If the monitor cannot read 3 times in a row, the panel shows **connection LOST** in red and stops
+  reading. Check the USB cable, then press **Reconnect**.
+* "Could not exclusively lock port": another program or an old notebook kernel still holds the port.
+  Restart that kernel (or this one), or find it with `fuser -v /dev/ttyACM0`.
+
 ## One program at a time
 The USB port (`/dev/serial/by-id/usb-CAEN_SPA._DT55XXE_4_CH_HV_POWER_SUPPLY-if00`, now `/dev/ttyACM0`)
 can be open in only one program. While the panel is connected:

@@ -71,6 +71,15 @@ class HVControl(HV):
     def __init__(self, cfg, max_vset_v, max_iset_ua, log_dir="output/hv_log", channels=(0, 1, 2, 3),
                  port=None):
         self.lock = threading.Lock()       # the panel reads in a background thread: one command at a time
+        try:
+            self._connect(cfg, max_vset_v, max_iset_ua, log_dir, channels, port)
+        except Exception:
+            if getattr(self, "port", None) is not None:
+                self.port.close()          # do not keep the port locked after a failed connect
+            raise
+
+    def _connect(self, cfg, max_vset_v, max_iset_ua, log_dir, channels, port):
+        """Open, identify, read ranges. Only MON commands: connecting never changes an output."""
         super().__init__(cfg, port=port)   # opens the port exclusively and checks the board name
         self.channels = tuple(channels)
         if not set(self.channels) <= {0, 1, 2, 3}:

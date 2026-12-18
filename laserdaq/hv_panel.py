@@ -44,20 +44,23 @@ class Panel:
         self.make_control, self.channels = make_control, tuple(channels)
         self.labels = labels or {}
         self.poll_s, self.record_every_s = poll_s, record_every_s
+        self.max_failures = 3                 # consecutive failed reads = connection lost
         self.hv, self.thread, self.stop = None, None, threading.Event()
         self.messages = []
         self.board = w.HTML("not connected")
         self.msg = w.HTML()
         connect, disconnect = w.Button(description="Connect"), w.Button(description="Disconnect")
+        reconnect = w.Button(description="Reconnect")
         self.arm_clear = w.Checkbox(description="arm", indent=False, layout=w.Layout(width="60px"))
         clear = w.Button(description="Clear alarm")
         all_off = w.Button(description="ALL OFF", button_style="danger")
         connect.on_click(lambda _: self.connect())
         disconnect.on_click(lambda _: self.disconnect())
+        reconnect.on_click(lambda _: self.reconnect())
         clear.on_click(lambda _: self._clear())
         all_off.on_click(lambda _: self._do(lambda: self.hv.all_off()))
         self.cols = {ch: self._column(ch) for ch in self.channels}
-        top = w.HBox([connect, disconnect, self.arm_clear, clear, all_off])
+        top = w.HBox([connect, disconnect, reconnect, self.arm_clear, clear, all_off])
         self.ui = w.VBox([top, self.board, w.HBox([c["box"] for c in self.cols.values()]), self.msg])
 
     # --- layout of one channel ----------------------------------------------------------
@@ -102,11 +105,20 @@ class Panel:
         if self.thread is not None:
             self.thread.join(timeout=10 * self.poll_s)
         if self.hv is not None:
-            self.hv.log("disconnected")
-            self.hv.close()
+            try:                                 # the port may already be gone (cable, USB reset)
+                self.hv.log("disconnected")
+                self.hv.close()
+            except Exception as error:
+                self._say([f"closing the old connection: {error} (ignored)"])
         self.hv, self.thread = None, None
         self.board.value = "not connected (port free for a run)"
         self._say(["disconnected: the HV outputs are unchanged"])
+
+    def reconnect(self):
+        """Close whatever is left of the old connection and connect again. Only READS: the device
+        keeps its state (use after a lost connection, a kernel restart, a reboot or a code update)."""
+        self.disconnect()
+        self.connect()
 
     def _do(self, action):
         """Run one action of HVControl and show its messages (and any error)."""
@@ -153,7 +165,7 @@ class Panel:
 
     def _poll(self):
         """Background loop: monitor values of every channel and the board, every poll_s."""
-        last_record, last_stat = 0.0, None
+        last_record, last_stat, failures = 0.0, None, 0
         while not self.stop.is_set():
             try:
                 board = self.hv.board_status()
@@ -173,8 +185,15 @@ class Panel:
                 if time.time() - last_record >= self.record_every_s or stat != last_stat:
                     self.hv.record(snaps)
                     last_record, last_stat = time.time(), stat
+                failures = 0
             except Exception as error:   # show it and keep trying; the outputs are not touched
-                self._say([f"monitor read failed: {error}"])
+                failures += 1
+                self._say([f"monitor read failed ({failures}/{self.max_failures}): {error}"])
+                if failures >= self.max_failures:
+                    self.board.value = ("<b style='color:red'>connection LOST</b>: the supply keeps its "
+                                        "state. Press Reconnect (it only reads).")
+                    self._say(["connection LOST: monitor stopped. Press Reconnect."])
+                    return
             self.stop.wait(self.poll_s)
 
     def _say(self, lines):

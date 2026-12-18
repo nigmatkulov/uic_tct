@@ -13,6 +13,17 @@ chapter 6 "RS232 Commands v1.1.AEe" (USB/FTDI, 19200 baud, 8N1, commands end wit
   still work without the software.
 * Emission ON needs a tick in `arm ON` first (one tick = one ON). Emission OFF works at once.
 
+## Reconnect (lost connection, kernel restart, reboot, code update)
+The laser keeps its state when the computer loses the connection: settings and emission stay as they are. Connecting only READS
+(version?, mState?, tune?; no set command), so it is always safe to connect again and look:
+* **Reconnect** button: closes what is left of the old connection and connects again.
+* After a kernel restart, a reboot or `git pull`: run all cells and press **Connect**. The edit boxes are
+  filled from the device, so nothing old is written back.
+* If the monitor cannot read 3 times in a row, the panel shows **connection LOST** in red and stops
+  reading. Check the USB cable, then press **Reconnect**.
+* "Could not exclusively lock port": another program or an old notebook kernel still holds the port.
+  Restart that kernel (or this one), or find it with `fuser -v /dev/ttyUSB1`.
+
 ## One program at a time
 The laser port (`/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_AK08HFMS-if00-port0`, now `/dev/ttyUSB1`) can
 be open in one program only. **Press Disconnect before every run.** Disconnecting does not change the laser.

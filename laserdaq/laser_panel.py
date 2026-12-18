@@ -31,6 +31,7 @@ class LaserPanel:
 
     def __init__(self, make_control, presets_file="configs/laser_presets.toml", poll_s=2.0):
         self.make_control, self.presets_file, self.poll_s = make_control, presets_file, poll_s
+        self.max_failures = 3                 # consecutive failed reads = connection lost
         self.laser, self.thread, self.stop, self.messages = None, None, threading.Event(), []
         self.info, self.state, self.msg = w.HTML("not connected"), w.HTML(), w.HTML()
         self.edit = {"ts": w.Dropdown(options=[(t, k) for k, t in TRIGGER.items()], description="trigger", style=STYLE, layout=LAYOUT),
@@ -42,7 +43,7 @@ class LaserPanel:
         self.arm = w.Checkbox(description="arm ON", indent=False, layout=w.Layout(width="80px"))
         self.preset = w.Dropdown(description="preset", style=STYLE, layout=LAYOUT)
         self.name = w.Text(description="save as", value="default", style=STYLE, layout=LAYOUT)
-        buttons = {"Connect": self.connect, "Disconnect": self.disconnect,
+        buttons = {"Connect": self.connect, "Disconnect": self.disconnect, "Reconnect": self.reconnect,
                    "Apply": lambda: self._do(lambda: self.laser.apply(self._values())),
                    "Emission ON": self._on, "Emission OFF": lambda: self._do(lambda: self.laser.emission(False)),
                    "Load preset": self._load, "Save current": self._save}
@@ -51,7 +52,7 @@ class LaserPanel:
         for text, action in buttons.items():
             b[text] = w.Button(description=text, button_style=styles.get(text, ""))
             b[text].on_click(lambda _, action=action: action())
-        self.ui = w.VBox([w.HBox([b["Connect"], b["Disconnect"]]), self.info, self.state,
+        self.ui = w.VBox([w.HBox([b["Connect"], b["Disconnect"], b["Reconnect"]]), self.info, self.state,
                           w.HBox([w.VBox([self.edit["ts"], w.HBox([self.edit["f"], self.unit]),
                                           self.edit["tm"], self.edit["tune"], b["Apply"]]),
                                   w.VBox([self.preset, b["Load preset"], self.name, b["Save current"]])]),
@@ -67,6 +68,11 @@ class LaserPanel:
             self.info.value = f"<small>{self.laser.info()}</small>"
             self._fill(self.laser.settings())
         except Exception as error:
+            if self.laser is not None:        # opened but could not read: free the port again
+                try:
+                    self.laser.close()
+                except Exception:
+                    pass
             self.laser = None
             return self._say([f"connect FAILED: {error}"])
         self.stop.clear()
@@ -80,11 +86,20 @@ class LaserPanel:
         if self.thread is not None:
             self.thread.join(timeout=10 * self.poll_s)
         if self.laser is not None:
-            self.laser.log("disconnected")
-            self.laser.close()
+            try:                                 # the port may already be gone (cable, USB reset)
+                self.laser.log("disconnected")
+                self.laser.close()
+            except Exception as error:
+                self._say([f"closing the old connection: {error} (ignored)"])
         self.laser, self.thread = None, None
         self.info.value = "not connected (port free for a run)"
         self._say(["disconnected: the laser keeps its settings and emission state"])
+
+    def reconnect(self):
+        """Close whatever is left of the old connection and connect again. Only READS: the device
+        keeps its state (use after a lost connection, a kernel restart, a reboot or a code update)."""
+        self.disconnect()
+        self.connect()
 
     def _values(self):
         values = {k: (round(box.value, 1) if k == "tune" else int(box.value)) for k, box in self.edit.items()}
@@ -139,6 +154,7 @@ class LaserPanel:
         self.preset.value = "default" if "default" in names else (names[0] if names else None)
 
     def _poll(self):
+        failures = 0
         while not self.stop.is_set():
             try:
                 st = self.laser.state()
@@ -152,8 +168,15 @@ class LaserPanel:
                     f"tune {TUNE_MODE.get(st['tune_mode'])} {st['tune']:.2f} % | TEC {'on' if st['tec_on'] else 'OFF'}, "
                     f"diode temp {'ok' if st['diode_temp_ok'] else '<b>BAD</b>'}, head {st['head_temp_raw'] / 100:.2f} C"
                     f" | read {time.strftime('%H:%M:%S')}</div>")
+                failures = 0
             except Exception as error:
-                self._say([f"monitor read failed: {error}"])
+                failures += 1
+                self._say([f"monitor read failed ({failures}/{self.max_failures}): {error}"])
+                if failures >= self.max_failures:
+                    self.state.value = ("<b style='color:red'>connection LOST</b>: the laser keeps its "
+                                        "settings and emission. Press Reconnect (it only reads).")
+                    self._say(["connection LOST: monitor stopped. Press Reconnect."])
+                    return
             self.stop.wait(self.poll_s)
 
     def _say(self, lines):
