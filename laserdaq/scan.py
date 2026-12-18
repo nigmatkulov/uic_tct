@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import __version__, config, scope as scope_mod
+from . import __version__, config, laser as laser_mod, scope as scope_mod
 from .storage import RunWriter
 
 SCAN, REFERENCE, PEDESTAL = 0, 1, 2
@@ -76,10 +76,11 @@ def software_info():
 
 
 class Rig:
-    """The three instruments together. ``hv`` may be None (no HV monitoring)."""
+    """The instruments together. ``hv`` and ``laser`` may be None (not monitored).
+    The laser is only READ (laser.Laser): its settings are checked against the run's preset."""
 
-    def __init__(self, scope, stages, hv=None):
-        self.scope, self.stages, self.hv = scope, stages, hv
+    def __init__(self, scope, stages, hv=None, laser=None):
+        self.scope, self.stages, self.hv, self.laser = scope, stages, hv, laser
         self.closed = False
 
     def close(self):
@@ -91,7 +92,7 @@ class Rig:
         if self.closed:
             return
         self.closed = True
-        for thing in (self.scope, self.stages, self.hv):
+        for thing in (self.scope, self.stages, self.hv, self.laser):
             if thing is not None:
                 try:
                     thing.close()
@@ -99,11 +100,37 @@ class Rig:
                     print(f"could not close {type(thing).__name__}: {error}")
 
 
+def check_laser(rig, run_cfg, lab_cfg):
+    """READ the laser and compare it with the run's preset; returns attributes for the data file.
+
+    The preset is ``[laser] preset`` of the run file, or "default". Refuses (RuntimeError) if the
+    preset does not exist, if the laser differs from it, or if the emission is off.
+    Without a laser in the rig: nothing is checked, the typed [laser] values are stored as before.
+    """
+    if rig.laser is None:
+        return {}
+    name = run_cfg.get("laser", {}).get("preset", "default")
+    presets_file = lab_cfg.get("laser", {}).get("presets_file", "configs/laser_presets.toml")
+    presets = laser_mod.load_presets(presets_file)
+    if name not in presets:
+        raise RuntimeError(f"no laser preset {name!r} in {presets_file}: set the laser in the laser panel "
+                           f"(05b) and save it there as preset {name!r}")
+    st = rig.laser.state()
+    problems = laser_mod.compare_preset(rig.laser.settings(st), presets[name])
+    if not st["emission"]:
+        problems.append("laser emission is OFF")
+    if problems:
+        raise RuntimeError(f"laser differs from preset {name!r}:\n  " + "\n  ".join(problems) +
+                           "\nLoad the preset in the laser panel (05b), switch the emission on, press Disconnect.")
+    return {"laser_preset": name, "laser_preset_values": str(presets[name]), "laser_state": str(st),
+            "laser_info": rig.laser.info()}
+
+
 def start_run(rig, run_path, lab_file, run_file, resume=False):
-    """Check the scope settings, then create (or reopen) the run file.
+    """Check the scope (and laser) settings, then create (or reopen) the run file.
 
     Returns (writer, run_cfg). Refuses to start if the scope settings differ from
-    [scope.expected] in the run file.
+    [scope.expected] in the run file, or the laser differs from its preset (check_laser).
     """
     run_cfg, run_text, run_hash = config.load(run_file)
     lab_cfg, lab_text, lab_hash = config.load(lab_file)
@@ -117,6 +144,7 @@ def start_run(rig, run_path, lab_file, run_file, resume=False):
     if problems:
         raise RuntimeError("scope settings differ from the run config:\n  " +
                            "\n  ".join(problems))
+    laser_attrs = check_laser(rig, run_cfg, lab_cfg)
     transfer = rig.scope.setup_transfer(fmt=sc["format"], points_mode=sc["points_mode"],
                                         points=sc["points"])
     n_wf = config.require(run_cfg, "run", "n_waveforms")
@@ -144,6 +172,7 @@ def start_run(rig, run_path, lab_file, run_file, resume=False):
         attrs["run_" + key] = value
     for key, value in run_cfg.get("laser", {}).items():
         attrs["laser_" + key] = value
+    attrs.update(laser_attrs)                # read from the laser (overrides nothing typed by hand)
     writer = RunWriter(run_path, n_wf, codes.shape[1], codes.shape[2], codes.dtype, attrs)
     return writer, run_cfg
 

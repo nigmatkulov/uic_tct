@@ -114,6 +114,7 @@ XY scan and analysis step by step, with the settings to type and the plots you s
 | `notebooks/03_xy_scan.ipynb` | XY grid at fixed Z with reference points; live 2 x 2 amplitude maps. | `configs/runs/xy_lab_normal.toml` (lab sensor, NORMal transfer for timing); `xy_lab.toml` = RAW |
 | `notebooks/03b_monitor.ipynb` | Read-only online monitor of a running scan (maps, reference point). | none |
 | `notebooks/04_bias_scan.ipynb` | One XY scan per HV value (up-down order). | `configs/runs/bias_example.toml` |
+| `notebooks/05b_laser_panel.ipynb` | Operator panel for the PILAS laser: state, trigger/frequency/tune, emission ON/OFF, presets that runs check ([instructions](docs/LASER_PANEL.md)). Disconnect before a run. | none |
 | `notebooks/05_hv_panel.ipynb` | Operator panel for the CAEN supply: read 4 channels, set VSET/ISET/ramps, ON/OFF ([instructions](docs/HV_PANEL.md)). Disconnect before a run. | none |
 
 Notebooks 01-04 start with `USE_FAKE = True`: they run on fake instruments, so you can practise anywhere.
@@ -162,6 +163,8 @@ Layout follows the tct `Events` model, but with plain branches (no custom classe
   the HV by hand with the HV panel (`notebooks/05_hv_panel.ipynb`, `docs/HV_PANEL.md`), which must be disconnected during a run.
   Every point checks current, alarm bits, ON state and VMON = VSET, and stops the run (stages stopped, HV untouched) on a problem.
 * Scope: the settings are made on the front panel; the code only reads them back and refuses to start if they differ from `[scope.expected]`.
+* Laser: class 3B, glasses. The run only READS the laser and refuses to start if it differs from the run's preset
+  (`[laser] preset`, default "default", saved in the laser panel) or the emission is off. Disconnect the laser panel before a run.
 * Pedestal runs: the beam must be BLOCKED while the laser keeps firing (so that the scope still triggers).
 * The CAEN serial port is exclusive: press Disconnect in the HV panel and close any other program using it before a run.
 * A data file being written is locked: copy it before opening it elsewhere.

@@ -15,6 +15,7 @@ unread_strips = "not terminated (floating)"   # [Grigory 2026-12-14]
 room_temp_c = 21.0              # typed by hand until a thermometer exists. EXAMPLE
 
 [laser]                         # typed by hand from the laser controller
+preset = "default"              # checked against the laser at run start (configs/laser_presets.toml, 05b panel)
 model = "NKT PILAS, EGI-D2-40"
 rate_hz = 1000                  # [Grigory 2026-12-14]
 illumination = "top"            # [Grigory 2026-12-14]

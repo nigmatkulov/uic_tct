@@ -34,3 +34,10 @@ voltage_tolerance_v = 1.0
 ramp_timeout_s = 300.0
 settle_s = 30.0
 timeout_s = 2.0
+
+[laser]
+# NKT/Hamamatsu PILAS, control unit EGI-D2-40, USB (FTDI FT232R) [Grigory 2026-12-17: appears as ttyUSB1].
+# Serial settings from the PILAS manual (19200 baud, 8N1, CR) are in laserdaq/laser.py.
+port = "/dev/serial/by-id/usb-FTDI_FT232R_USB_UART_AK08HFMS-if00-port0"
+timeout_s = 1.0                       # the manual's serial console uses 1 s
+presets_file = "configs/laser_presets.toml"   # saved from the laser panel (05b); a run uses [laser] preset or "default"

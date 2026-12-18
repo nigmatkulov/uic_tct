@@ -46,7 +46,9 @@ defaults** after an update. Always type the settings of this guide again.
 
 ## Step 2. Check the instruments (nothing moves)
 
-1. HV on by the operator with the HV panel (*185 V, about 0.93 uA, stable*), then **Disconnect** the panel. Laser on.
+1. HV on by the operator with the HV panel (*185 V, about 0.93 uA, stable*), then **Disconnect** the panel.
+   Laser: in the laser panel (`notebooks/05b_laser_panel.ipynb`, `docs/LASER_PANEL.md`) load the run's preset
+   (`default`), switch the emission on, **Disconnect**. The run checks the laser against the preset.
 2. `notebooks/00_hardware_check.ipynb`: the scope, the three stages and the HV supply answer. The printed scope settings
    must match `[scope.expected]` of the run file.
 3. `notebooks/tests/T2_waveform_truth.ipynb`: you should see the laser pulse on a strip, *about 50 ns after the trigger

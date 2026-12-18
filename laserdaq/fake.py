@@ -279,3 +279,42 @@ class FakeHVBoard:
 
     def close(self):
         pass
+
+
+class FakePilas:
+    """A PILAS EGI-D2-40 for practising with the laser panel and for tests (no hardware).
+
+    Answers the commands of laser.py as in the manual's chapter 6: set commands -> 'done',
+    queries -> the value, mState? -> 15 numbers. Interlock closed, TEC on, head at 23.93 C.
+    """
+
+    def __init__(self):
+        self.v = {"ld": 0, "ts": 0, "f": 1000, "tm": 0, "tune": 500, "te": 1}
+        self.reply, self.sent, self.interlock = [], [], 1
+
+    def write(self, data):
+        cmd = data.decode().strip()
+        self.sent.append(cmd)
+        v = self.v
+        if cmd == "mState?":
+            out = [f"{self.interlock} {v['ld']} 0 {v['ts']} {v['te']} {v['tm']} 0 1 1 0 2393 0 {v['f']} {v['tune'] * 10} 0"]
+        elif cmd == "version?":
+            out = ["fake PILAS EGI-D2-40", "firmware V1.1.AEe (fake)"]
+        elif cmd.endswith("?") and cmd[:-1] in v:
+            out = [str(v[cmd[:-1]])]
+        elif "=" in cmd and cmd.split("=")[0] in v:
+            key, value = cmd.split("=")
+            v[key], out = int(value), ["done"]
+        else:
+            out = ["invalid command!"]
+        self.reply = [line + "\r\n" for line in out]
+        return len(data)
+
+    def readline(self):
+        return self.reply.pop(0).encode() if self.reply else b""
+
+    def reset_input_buffer(self):
+        self.reply = []
+
+    def close(self):
+        pass
